@@ -36,7 +36,7 @@ All 17 requirements above have been implemented and verified (`ESLint`: 0 errors
 | 8 | Fixed scrolling issue | ✅ Done | Full-height `100vh` flex shell with independent scrollable sidebar and gallery pane (`overscroll-behavior: contain`) |
 | 9 | Left sidebar Tag Tree | ✅ Done | Collapsible hierarchical `/` nested tag tree with counts, All Images, Untagged, search, OR/AND toggle |
 | 10 | Total gallery makeover | ✅ Done | `lib/htmlBuilder.js` complete redesign |
-| 11 | Upgraded Full Screen Lightbox | ✅ Done | Zoom/pan, wheel, double-click, slideshow (`Space`), metadata drawer (`I`), fullscreen (`F`), Copy URL, Open Note, Hide, filmstrip |
+| 11 | Upgraded Full Screen Lightbox | ✅ Done | Zoom/pan, wheel, double-click, slideshow (`Space`), metadata drawer (`I`), fullscreen (`F`), stacked icon actions (star Favorite, link Copy URL, external-link Open Note, eye-off Hide/Restore — one below the other), filmstrip |
 | 12 | `common-issues-and-fixes` applied | ✅ Done | `persistent-offline-caching.md`, `cycling-themes.md`, `download-options.md` (1500ms revoke + CWE-1236 CSV), `spa-iframe-sandbox-conflicts.md` |
 | 13 | Browser cache + Refresh button + timestamp (`anp-18` pattern) | ✅ Done | `lib/utils/cacheUtils.js`, `lib/features/renderGalleryEmbed.js`, `Refreshed:` pill & `↻ Refresh` RPC |
 | 14 | Graceful offline & error handling | ✅ Done | `navigator.onLine` / `online` / `offline` banner, cache fallback on scan errors, toast/status errors |

@@ -1149,6 +1149,8 @@ kbd {
 }
 .lb-info.hidden { display: none; }
 .info-field { display: flex; flex-direction: column; gap: 2px; }
+.lb-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.lb-actions .btn { width: 100%; justify-content: flex-start; }
 .info-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
 .info-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .info-tag { padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.12); font-size: 11px; }
@@ -1362,11 +1364,11 @@ kbd {
       <div class="info-field"><span class="info-label">Dimensions</span><span id="info-dims">\u2014</span></div>
       <div class="info-field"><span class="info-label">Created</span><span id="info-created">\u2014</span></div>
       <div class="info-field"><span class="info-label">Updated</span><span id="info-updated">\u2014</span></div>
-      <div class="info-field" style="flex-direction:row;gap:6px;margin-top:6px;flex-wrap:wrap;">
-        <button class="btn" id="lb-fav-btn">Favorite</button>
-        <button class="btn" id="lb-copy-url">Copy URL</button>
-        <button class="btn" id="lb-open-note">Open Note</button>
-        <button class="btn" id="lb-hide-btn">Hide</button>
+      <div class="lb-actions">
+        <button class="btn" id="lb-fav-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>Favorite</span></button>
+        <button class="btn" id="lb-copy-url"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg><span>Copy URL</span></button>
+        <button class="btn" id="lb-open-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg><span>Open Note</span></button>
+        <button class="btn" id="lb-hide-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path><line x1="2" x2="22" y1="2" y2="22"></line></svg><span>Hide</span></button>
       </div>
     </aside>
   </div>
@@ -1590,7 +1592,7 @@ function toggleFavoriteImage(url, cardEl, favBtnEl) {
     favBtnEl.setAttribute("aria-label", favBtnEl.title);
   }
   if (state.lbIdx >= 0 && state.filtered[state.lbIdx] && state.filtered[state.lbIdx].src === url) {
-    document.getElementById("lb-fav-btn").textContent = isFav ? "Favorited" : "Favorite";
+    setLbButtonLabel("lb-fav-btn", buildFavoriteIcon(isFav), isFav ? "Favorited" : "Favorite");
   }
   if (state.showFavoritesOnly) applyFilters(false);
 }
@@ -1660,6 +1662,47 @@ function buildActionIcon(isHidden) {
     svg.appendChild(p);
   }
   return svg;
+}
+
+function buildLbIcon(kind) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2.1");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const add = (tag, attrs) => {
+    const el = document.createElementNS(ns, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    svg.appendChild(el);
+  };
+  if (kind === "link") {
+    add("path", { d: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" });
+    add("path", { d: "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" });
+  } else if (kind === "external") {
+    add("path", { d: "M15 3h6v6" });
+    add("path", { d: "M10 14 21 3" });
+    add("path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" });
+  } else if (kind === "eye-off") {
+    add("path", { d: "M9.88 9.88a3 3 0 1 0 4.24 4.24" });
+    add("path", { d: "M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" });
+    add("path", { d: "M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" });
+    add("line", { x1: "2", x2: "22", y1: "2", y2: "22" });
+  } else {
+    add("path", { d: "M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" });
+    add("circle", { cx: "12", cy: "12", r: "3" });
+  }
+  return svg;
+}
+
+function setLbButtonLabel(id, icon, text) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  const label = document.createElement("span");
+  label.textContent = text;
+  btn.replaceChildren(icon, label);
 }
 
 function buildSourceBadge(isAmplenote, withLabel) {
@@ -2296,8 +2339,8 @@ function renderLightbox() {
   document.getElementById("info-caption").textContent = item.caption || "\u2014";
   document.getElementById("info-created").textContent = item.created || "\u2014";
   document.getElementById("info-updated").textContent = item.updated || "\u2014";
-  document.getElementById("lb-fav-btn").textContent = state.favoriteUrls.has(item.src) ? "Favorited" : "Favorite";
-  document.getElementById("lb-hide-btn").textContent = state.hiddenUrls.has(item.src) ? "Restore" : "Hide";
+  setLbButtonLabel("lb-fav-btn", buildFavoriteIcon(state.favoriteUrls.has(item.src)), state.favoriteUrls.has(item.src) ? "Favorited" : "Favorite");
+  setLbButtonLabel("lb-hide-btn", buildLbIcon(state.hiddenUrls.has(item.src) ? "eye" : "eye-off"), state.hiddenUrls.has(item.src) ? "Restore" : "Hide");
 
   const tagsWrap = document.getElementById("info-tags");
   tagsWrap.replaceChildren();
@@ -2570,6 +2613,8 @@ document.getElementById("lb-info-btn").addEventListener("click", () => {
   state.infoOpen = !state.infoOpen;
   document.getElementById("lb-info").classList.toggle("hidden", !state.infoOpen);
 });
+setLbButtonLabel("lb-copy-url", buildLbIcon("link"), "Copy URL");
+setLbButtonLabel("lb-open-note", buildLbIcon("external"), "Open Note");
 document.getElementById("lb-copy-url").addEventListener("click", async () => {
   const it = state.filtered[state.lbIdx];
   if (!it) return;
