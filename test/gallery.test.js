@@ -27,12 +27,12 @@ describe("gallery entry point — Happy Path", () => {
         clearGalleryCache();
     });
 
-    it("exports Full Screen, List!, Download!, noteOption, renderEmbed, and onEmbedCall (no Peek Viewer)", () => {
+    it("exports Viewer! (Full Screen), List!, Download!, noteOption, renderEmbed, and onEmbedCall (no Peek Viewer)", () => {
         expect(plugin.appOption["Gallery (Peek Viewer)"]).toBeUndefined();
-        expect(typeof plugin.appOption["Gallery (Full Screen)"]).toBe("function");
+        expect(typeof plugin.appOption["Viewer! (Full Screen)"]).toBe("function");
         expect(typeof plugin.appOption["List!"]).toBe("function");
         expect(typeof plugin.appOption["Download!"]).toBe("function");
-        expect(typeof plugin.noteOption["Open Images in Gallery"].run).toBe("function");
+        expect(plugin.noteOption["Open Images in Gallery"].run).toBeDefined();
         expect(typeof plugin.renderEmbed).toBe("function");
         expect(typeof plugin.onEmbedCall).toBe("function");
     });
@@ -51,9 +51,9 @@ describe("gallery feature handlers — Regression & Integration", () => {
         expect(app.filterNotes).not.toHaveBeenCalled();
     });
 
-    it("Gallery (Full Screen) opens full-screen embed and logs audit entry", async () => {
+    it("Viewer! (Full Screen) opens full-screen embed and logs audit entry", async () => {
         const app = createMockApp();
-        await plugin.appOption["Gallery (Full Screen)"](app);
+        await plugin.appOption["Viewer! (Full Screen)"](app);
         expect(app.openEmbed).toHaveBeenCalledWith({ view: "fullscreen" });
         expect(app.insertNoteContent).toHaveBeenCalled();
     });

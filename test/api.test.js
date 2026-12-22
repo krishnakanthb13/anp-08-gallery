@@ -73,10 +73,10 @@ describe("api — Happy Path", () => {
         expect(app.insertNoteContent).toHaveBeenCalledWith({ uuid: "audit-uuid" }, "- entry");
     });
 
-    it("openFullScreenViewer uses openEmbed and navigates to plugin note", async () => {
+    it("openFullScreenViewer uses openEmbed and navigates to plugin embed URL", async () => {
         await openFullScreenViewer(app, { tagNamesOr: "photos" });
         expect(app.openEmbed).toHaveBeenCalledWith({ view: "fullscreen", tagNamesOr: "photos" });
-        expect(app.navigate).toHaveBeenCalledWith("https://www.amplenote.com/notes/plugin-uuid-123");
+        expect(app.navigate).toHaveBeenCalledWith("https://www.amplenote.com/notes/plugins/plugin-uuid-123");
     });
 });
 

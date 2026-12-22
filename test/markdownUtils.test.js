@@ -1,6 +1,7 @@
 import { describe, it, expect } from "@jest/globals";
 import {
     cleanMarkdown,
+    stripCodeContent,
     extractImagesFromContent,
     extractHeaderImages,
     formatImageLinks,
@@ -47,6 +48,78 @@ describe("extractImagesFromContent — Happy Path & Edge Cases", () => {
     it("returns an empty array when note has no images", () => {
         expect(extractImagesFromContent("Just plain text", true)).toEqual([]);
     });
+
+    it("ignores images inside fenced backtick and tilde code blocks", () => {
+        const content = [
+            "![real-before](https://images.amplenote.com/before.png)",
+            "```markdown",
+            "![inside-backtick](https://images.amplenote.com/skip1.png)",
+            "```",
+            "~~~md",
+            "![inside-tilde](https://example.com/skip2.png)",
+            "~~~",
+            "````markdown",
+            "```",
+            "![inside-nested](https://images.amplenote.com/skip3.png)",
+            "```",
+            "````",
+            "![real-after](https://example.com/after.png)",
+        ].join("\n");
+
+        expect(extractImagesFromContent(content, true)).toEqual([
+            { url: "https://images.amplenote.com/before.png", caption: "" },
+            { url: "https://example.com/after.png", caption: "" },
+        ]);
+    });
+
+    it("ignores images inside unclosed fenced code blocks to end of document", () => {
+        const content = [
+            "![real](https://images.amplenote.com/real.png)",
+            "```js",
+            "const md = '![skip](https://images.amplenote.com/skip.png)';",
+        ].join("\n");
+
+        expect(extractImagesFromContent(content, true)).toEqual([
+            { url: "https://images.amplenote.com/real.png", caption: "" },
+        ]);
+    });
+
+    it("ignores images inside single, double, and triple-backtick inline code spans", () => {
+        const content = [
+            "Use `![inline1](https://images.amplenote.com/skip1.png)` to embed.",
+            "Or ``![inline2](https://example.com/skip2.png)`` here.",
+            "Or ```![inline3](https://example.com/skip3.png)``` on one line.",
+            "Real: ![keep](https://images.amplenote.com/keep.png)",
+        ].join("\n");
+
+        expect(extractImagesFromContent(content, true)).toEqual([
+            { url: "https://images.amplenote.com/keep.png", caption: "" },
+        ]);
+    });
+
+    it("still extracts images inside 4-space indented lists/tasks (Amplenote nesting)", () => {
+        const content = [
+            "- Parent task",
+            "    - ![nested](https://images.amplenote.com/nested.png)",
+        ].join("\n");
+
+        expect(extractImagesFromContent(content, true)).toEqual([
+            { url: "https://images.amplenote.com/nested.png", caption: "" },
+        ]);
+    });
+
+    it("ignores images inside fenced code blocks quoted with >", () => {
+        const content = [
+            "> ```md",
+            "> ![quoted-code](https://images.amplenote.com/skip.png)",
+            "> ```",
+            "![keep](https://images.amplenote.com/keep.png)",
+        ].join("\n");
+
+        expect(extractImagesFromContent(content, true)).toEqual([
+            { url: "https://images.amplenote.com/keep.png", caption: "" },
+        ]);
+    });
 });
 
 describe("extractHeaderImages — Happy Path & Edge Cases", () => {
@@ -80,6 +153,23 @@ describe("extractHeaderImages — Happy Path & Edge Cases", () => {
         const { headerImages } = extractHeaderImages(content, false);
         expect(headerImages["Photos"]).toHaveLength(1);
         expect(headerImages["Photos_2"]).toHaveLength(1);
+    });
+
+    it("ignores code-block headers (# comments) and code-block images", () => {
+        const content = [
+            "# Real Section",
+            "```python",
+            "# Not a header",
+            "![skip](https://images.amplenote.com/skip.png)",
+            "```",
+            "![real](https://images.amplenote.com/real.png)",
+        ].join("\n");
+
+        const { headers, headerImages } = extractHeaderImages(content, true);
+        expect(headers.map((h) => h.text)).toEqual(["defaultHeader", "Real Section"]);
+        expect(headerImages["Real Section"]).toEqual([
+            { url: "https://images.amplenote.com/real.png", caption: "" },
+        ]);
     });
 });
 

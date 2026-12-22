@@ -4,21 +4,21 @@ Date: 2026-12-22
 | Metric              | Result      |
 |---------------------|-------------|
 | Total test suites   | 7 PASS      |
-| Total tests         | 52          |
-| Passed              | 52 PASS     |
+| Total tests         | 57          |
+| Passed              | 57 PASS     |
 | Failed              | 0           |
 | Skipped             | 0           |
 | Confidence Score    | 10/10       |
 | Regression Coverage | Yes         |
-| Execution Time      | 8.521 s     |
+| Execution Time      | 5.087 s     |
 
 Suite Breakdown:
 - test/constants.test.js      : 5 passed
 - test/dateUtils.test.js      : 4 passed
 - test/dataUtils.test.js      : 7 passed
-- test/markdownUtils.test.js  : 10 passed
-- test/htmlBuilder.test.js    : 7 passed
-- test/api.test.js            : 10 passed
-- test/gallery.test.js        : 9 passed
+- test/markdownUtils.test.js  : 16 passed
+- test/htmlBuilder.test.js    : 8 passed
+- test/api.test.js            : 9 passed
+- test/gallery.test.js        : 8 passed
 
 Raw Log: anp-08-gallery/test/gallery.test.log
