@@ -11,8 +11,9 @@ Images remain at their original URLs. Gallery views, Markdown lists, and exports
 
 ### 2. Zero-Dependency Speed & Offline Resilience
 - **No external CDN libraries**: Replacing UIkit with pure vanilla CSS Grid + JS removes ~500 KB of external assets, eliminates network failure points, and enables 100% offline UI rendering.
-- **Cache-first reopen**: Tiered in-memory + `localStorage` caching (`cacheUtils.js`) lets the Full Screen viewer open instantaneously with an explicit **Refresh** button and timestamp.
+- **Cache-first reopen (metadata only)**: Tiered in-memory + `localStorage` caching (`cacheUtils.js`) stores only image URLs and note metadata — never downloaded image binaries — so reopening and refreshing stay lightweight and fast, while browser `<img>` loading handles pixel fetches on demand.
 - **Load only what you see**: `IntersectionObserver` defers off-screen image loading and lets users export only the images currently visible on screen — entirely client-side.
+- **Instant interactions at scale**: Theme switches snap in a single frame without universal CSS invalidation, JS flex-column masonry delivers natural aspect ratios without column-rebalancing flicker, filtering avoids rebuilding unchanged DOM trees or strings, code-block/inline-code scanning skips non-rendered image syntax while honoring Amplenote's indented nested lists, and every interactive control supports visible keyboard focus (`:focus-visible`) with consistent inline SVG icons.
 
 ### 3. Calm, Honest Failure States
 - Broken images are hidden by default behind a `Broken (N)` toggle; when revealed, they appear as lightweight inline SVG icons across the grid, lightbox, and filmstrip with a clear reason and a **Retry** button.
@@ -29,4 +30,4 @@ Images remain at their original URLs. Gallery views, Markdown lists, and exports
 - All `app.*` interactions live behind `lib/api.js`, pure logic lives in `lib/utils/`, and shared rendering lives once in `lib/htmlBuilder.js`.
 
 ### 6. Verified Before Shipped
-Every feature, refactor, and hardening pass is verified by ESLint (`0` errors), inline `<script>` parse checks, a clean `esbuild` bundle, a security sweep (`0` findings), and Jest regression coverage (`51/51` passing).
+Every feature, refactor, and hardening pass is verified by ESLint (`0` errors), inline `<script>` parse checks, a clean `esbuild` bundle, a security sweep (`0` findings), and Jest regression coverage (`57/57` passing).

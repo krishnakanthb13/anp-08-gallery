@@ -11,7 +11,7 @@ An Amplenote plugin that collects, caches, lists, exports, and interactively vie
    Outputs the self-contained compiled plugin at `anp-08-gallery/build/gallery.compiled.js`.
 2. **Install in Amplenote**: Paste or upload `build/gallery.compiled.js` into a custom plugin note in Amplenote.
 3. **Launch from Quick Open (`Ctrl+O` / `Cmd+O`) or Note Menu**:
-   - **`Gallery (Full Screen)`** — Opens the responsive full-screen gallery dashboard with tag tree and lightbox.
+   - **`Viewer! (Full Screen)`** — Opens the responsive full-screen gallery dashboard with tag tree and lightbox.
    - **`Open Images in Gallery`** (`noteOption`) — Opens Full Screen Viewer scoped to the active note.
    - **`List!`** — Creates a summary-enriched Markdown gallery note (with optional checkbox to open filtered results directly in Full Screen Viewer).
    - **`Download!`** — Exports images as zero-CDN standalone HTML, Markdown, JSON, or RFC 4180 / CWE-1236-safe CSV.
@@ -20,16 +20,20 @@ An Amplenote plugin that collects, caches, lists, exports, and interactively vie
 
 - **Responsive Full Screen Viewer**: Uses native `app.openEmbed` with narrow-screen breakpoints (`≤ 760px` slide-over tag drawer + bottom-sheet lightbox info, `≤ 560px` 2-column grid, `≤ 340px` single-column stack).
 - **Zero-CDN, 100% Offline HTML Engine**: Pure vanilla CSS Grid + JS lightbox (~15 KB UI template, no UIkit CDN), instant load, zero external script failures.
-- **Native-Aspect Masonry & Smooth Loading**: CSS masonry columns display images at their natural aspect ratios with shimmer skeletons, smooth `opacity` fade-in, staggered entrance, and `prefers-reduced-motion` support.
-- **8 Cycling Themes (4 Light + 4 Dark)**: `light`, `sepia`, `matcha`, `nord-light`, `midnight`, `nord`, `dracula`, `emerald` with `T` keyboard shortcut, `localStorage` persistence, and theme-aware custom thin scrollbars.
-- **Hierarchical Collapsible Tag Tree**: Left sidebar parses `/` nested tags with image counts, **All Images**, **Untagged**, live tag search, and **OR / AND** toggle.
+- **Natural-Aspect Flex Masonry (Zero-Jump Loading)**: JS flex columns (`.masonry-col`) keep tall, wide, and small images at their natural aspect ratios (`1:1` native resolution for small images — no upscaling or boxy fixed frames) **without** CSS multi-column rebalancing flicker. Images fade in smoothly with a `settled` guard and zero shimmer flash on cached images.
+- **Consistent Inline SVG Icons**: Lucide-style `currentColor` inline SVGs across the toolbar, search/modal controls, empty state, and card actions (zero CDN, zero `innerHTML`).
+- **Favorites & Hidden Images (Local Browser Storage)**: Star any image from its card or lightbox and filter via **Favorites (N)**, alongside **Hidden (N)** and **Broken (N)** (hidden by default with Retry). Favorites (`ANP_Gallery_Favorites_v1`) and Hidden (`ANP_Gallery_Hidden_v1`) are stored in browser `localStorage` **separately** from the gallery cache (`ANP_Gallery_Cache_v1`), so both survive **Refresh** (local to the browser/device, not stored in Amplenote settings).
+- **8 Cycling Themes (4 Light + 4 Dark)**: `light`, `sepia`, `matcha`, `nord-light`, `midnight`, `nord`, `dracula`, `emerald` with `T` keyboard shortcut, `localStorage` persistence, instant transition-free theme switching, and container-scoped theme-aware thin scrollbars.
+- **Hierarchical Collapsible Tag Tree**: Left sidebar parses `/` nested tags with image counts, **All Images**, **Untagged**, live tag search, and **`FREE` / `OR` / `AND`** toggle (**`FREE`** default = single-select, disabling multi-tag combining).
 - **On-Demand Spyglass Search & Shortcuts Modal**: Click the spyglass icon (or press **`/`** / **`Ctrl+F`**) to reveal a second-row search bar (`Esc` clears, second `Esc` closes). Press **`?`** / **`H`** for the built-in About & Shortcuts modal.
-- **View / Hide Controls**: Toggle the tag sidebar, card captions, hide/restore individual images (`Hidden (N)`), and show/hide broken images (`Broken (N)`, hidden by default).
-- **Load & Export Visible On-Screen Images**: `IntersectionObserver` lazy-loading + **Lazy On / Load All** toggle + client-side exports for **On-Screen Visible** (HTML, JSON, CSV, Markdown) with zero backend calls.
-- **Cloud & Globe Source Icons**: Inline SVG cloud (Amplenote-hosted) and globe (external) icons on cards, header filter buttons, and lightbox info panel.
-- **Persistent Caching & Offline Handling**: Tiered in-memory + `localStorage` cache with **Refresh** button and last-refreshed timestamp, plus graceful offline banner when `navigator.onLine` is false.
+- **View / Hide Controls**: Toggle the tag sidebar, card captions (and metadata row), **Favorites (N)** filter, hide/restore individual images (`Hidden (N)`), and show/hide broken images (`Broken (N)`, hidden by default).
+- **Consistent Client-Side Export Scope**: The **Export** dropdown includes an **Export Scope** toggle (`All Filtered (N)` default | `In View (M)`) with live counts applied consistently across all 4 formats (**HTML**, **JSON**, **CSV**, **Markdown**).
+- **Accessible & Crisp UI**: Toolbar hairline grouping (`.toolbar-sep`), 2-line clamped captions, floating Scroll-to-Top button, keyboard `:focus-visible` rings, `:focus-within` card action reveal, `tabular-nums` counters, and organized two-group footer (status + count pill on left, last-refreshed pill + link on right).
+- **Clean Card Layout & Source Icons**: Inline SVG cloud (Amplenote-hosted) and globe (external) icons appear in the bottom-right of each card's metadata row beside the note name (no corner overlay on the image itself), as well as in the header filter buttons and lightbox info panel.
+- **Persistent Metadata Caching & Offline Handling**: Clicking **↻ Refresh** rescans notes and caches **links and metadata only** (`ANP_Gallery_Cache_v1` in-memory + `localStorage`) — it does **not** download or store image files. Image pixels are fetched directly by browser `<img>` tags on view (`Lazy On` via `IntersectionObserver` with a `120px` margin, or `Load All`), so when offline you still get the cached index/metadata immediately while images display only if already in your browser's HTTP cache.
 - **Minimal Broken-Image Icons**: Failed images (in grid, lightbox, and filmstrip) stop spinning immediately and render as compact inline SVG icons with tooltips and a **Retry** button.
-- **Upgraded Lightbox**: Zoom (`+`/`-`/wheel/double-click), pan, keyboard navigation (`←`/`→`, `Space` slideshow, `I` info drawer, `Esc` close), rich metadata panel, Copy URL, Open Note, Hide Image, and bottom filmstrip bar.
+- **Upgraded Lightbox**: Zoom (`+`/`-`/`0`/wheel/double-click), pan, keyboard navigation (`←`/`→`, `Space` slideshow, `I` info drawer, `Esc` close), rich metadata panel, Favorite, Copy URL, Open Note, Hide Image, and bottom filmstrip bar.
+- **Code-Safe Markdown Scanning**: Ignores images and `# comment` headers inside fenced code blocks (```` ``` ```` / `~~~`, nested, unclosed, or `>`-quoted) and inline code spans (1–3+ backticks) while preserving Amplenote 4-space indented nested list/task images.
 - **Blank Missing Captions**: Images without captions leave the caption row hidden instead of showing placeholder text.
 - **Fixed Independent Scrolling**: Full-height `100vh` flex shell with independent scrollable tag tree and gallery pane (`overscroll-behavior: contain`).
 
@@ -44,7 +48,7 @@ Only **1** setting is required (the legacy viewer UUID and mode settings are obs
 ## Development & Verification
 
 ```bash
-# Run unit and regression tests (7 suites, 51 tests)
+# Run unit and regression tests (7 suites, 57 tests)
 $env:NODE_OPTIONS="--experimental-vm-modules"; npx jest "anp-08-gallery/test" --testEnvironment=jsdom --verbose
 
 # Lint source files (0 errors, 0 warnings)
