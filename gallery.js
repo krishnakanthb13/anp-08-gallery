@@ -9,7 +9,7 @@ import {
 
 export default {
     appOption: {
-        "Gallery (Full Screen)": openGalleryFullScreen,
+        "Viewer! (Full Screen)": openGalleryFullScreen,
         "List!": listGallery,
         "Download!": downloadGallery,
     },
