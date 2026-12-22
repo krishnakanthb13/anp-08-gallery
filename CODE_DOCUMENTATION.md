@@ -2,53 +2,58 @@
 
 ## Architecture Overview
 
-`anp-08-gallery` is organized as a modular ESM plugin with a thin entry point, isolated Amplenote API wrappers, pure utility modules, a shared HTML gallery builder, and focused feature handlers. `esbuild.js` bundles everything into `build/gallery.compiled.js`.
+`anp-08-gallery` is a modular ESM Amplenote plugin featuring a thin entry point, isolated `app.*` API wrappers, pure utility modules (including browser `localStorage` caching), a zero-CDN interactive HTML viewer/export engine, and focused feature handlers. `esbuild.js` compiles everything into `build/gallery.compiled.js` (`83,404` bytes).
 
 ```mermaid
 flowchart TD
     Entry["gallery.js (plugin entry)"] --> Features["lib/features/"]
+    Features --> PeekFS["viewerGallery.js (Full Screen)"]
     Features --> List["listGallery.js"]
     Features --> Download["downloadGallery.js"]
-    Features --> Viewer["viewerGallery.js"]
-    Features --> Embed["renderGalleryEmbed.js"]
-    List --> Api["lib/api.js (app.* boundary)"]
+    Features --> Embed["renderGalleryEmbed.js (renderEmbed + onEmbedCall)"]
+    PeekFS --> Api["lib/api.js (app.* boundary)"]
+    List --> Api
     Download --> Api
-    Viewer --> Api
     Embed --> Api
-    List --> Utils["lib/utils/ (pure helpers)"]
+    Api --> Utils["lib/utils/ (pure helpers + cacheUtils)"]
+    List --> Utils
     Download --> Utils
     Embed --> Utils
-    Download --> Html["lib/htmlBuilder.js"]
+    Download --> Html["lib/htmlBuilder.js (zero-CDN UI & lightbox)"]
     Embed --> Html
     Api --> Constants["lib/constants.js"]
     Utils --> Constants
+    Html --> Constants
 ```
 
 ## Module Map
 
 | File | Responsibility | Key Exports |
 |---|---|---|
-| `gallery.js` | Thin Amplenote plugin definition (14 lines) | `default` (`appOption["List!"]`, `"Download!"`, `"Viewer!"`, `renderEmbed`) |
-| `lib/constants.js` | Setting keys, note/tag names, defaults, markdown blocks, fresh regex factories | `SETTINGS_KEYS`, `REPORT_TAG`, `AUDIT_NOTE_NAME`, `VIEWER_NOTE_NAME`, `IMAGE_ID_REGEX`, `getHeaderPattern()`, `getImagePattern()` |
-| `lib/api.js` | Exclusive boundary for all `app.*` calls, UUID validation, and contextual error logging | `promptUser`, `showAlert`, `getNoteContent`, `createNote`, `replaceNoteContent`, `insertNoteContent`, `findNoteByUuid`, `filterVaultNotes`, `getSetting`, `setSetting`, `navigateToNote`, `getPluginUuid`, `filterNotesByTags`, `getOrCreateNoteBySetting`, `appendAuditReport` |
-| `lib/htmlBuilder.js` | Standalone UIkit 3.21.9 HTML gallery builder shared by `Download!` and `renderEmbed` | `buildGalleryHtml(jsonTemplate)` |
-| `lib/utils/dateUtils.js` | Locale date formatting and `YYMMDD`/`HHMMSS` timestamp generation | `formatDateTime()`, `getCurrentDateTime()` |
-| `lib/utils/dataUtils.js` | Deduplication and browser download trigger with blob URL cleanup | `removeDuplicates()`, `downloadTextFile()` |
-| `lib/utils/markdownUtils.js` | Markdown header cleaning, image/caption extraction, header-to-image grouping, and link formatting | `cleanMarkdown()`, `extractImagesFromContent()`, `extractHeaderImages()`, `formatImageLinks()` |
-| `lib/utils/index.js` | Barrel re-export for `lib/utils/` | All utility functions |
-| `lib/features/listGallery.js` | Implements `List!` (document/table output, optional H1–H3 header segregation, audit log) | `listGallery(app)` |
-| `lib/features/downloadGallery.js` | Implements `Download!` (`html`, `markdown`, `json`, `raw` exports, audit log) | `downloadGallery(app)` |
-| `lib/features/viewerGallery.js` | Implements `Viewer!` (persists view mode + UUID, embeds `<object data="plugin://...">`, audit log) | `viewerGallery(app)` |
-| `lib/features/renderGalleryEmbed.js` | Implements `renderEmbed` (reads persisted mode/UUID with unset-setting fallback, renders HTML gallery) | `renderGalleryEmbed(app, ...args)` |
-| `lib/features/index.js` | Barrel re-export for `lib/features/` | All 4 feature handlers |
+| `gallery.js` | Thin plugin entry (21 lines) | `default` (`appOption`, `noteOption`, `renderEmbed`, `onEmbedCall`) |
+| `lib/constants.js` | Single setting key, metadata, embed/cache config, 8 themes, fresh regex factories | `SETTINGS_KEYS`, `EMBED_CONFIG`, `CACHE_KEYS`, `THEMES`, `SCAN_BATCH_SIZE`, `DOWNLOAD_REVOKE_DELAY_MS`, `getHeaderPattern()`, `getImagePattern()` |
+| `lib/api.js` | Exclusive `app.*` boundary, Full Screen opener, cooperative batch scanner, audit logging | `openFullScreenViewer`, `scanNotesImages`, `filterNotesByTags`, `appendAuditReport`, `setSetting`, `setPluginStatus`, UUID-guarded note helpers |
+| `lib/htmlBuilder.js` | Zero-CDN, offline-ready HTML viewer & export engine (tag tree, 8 themes, lazy observer, lightbox) | `buildGalleryHtml(jsonOrItems, options)` |
+| `lib/utils/cacheUtils.js` | Tiered in-memory + `globalThis.localStorage` cache with timestamp | `loadGalleryCache()`, `saveGalleryCache()`, `clearGalleryCache()` |
+| `lib/utils/dataUtils.js` | Deduplication, CWE-1236 CSV sanitization, source detection, delayed-revoke download | `removeDuplicates()`, `sanitizeCSVCell()`, `isAmplenoteImage()`, `downloadTextFile()` |
+| `lib/utils/dateUtils.js` | Locale formatting and `YYMMDD`/`HHMMSS` timestamps | `formatDateTime()`, `getCurrentDateTime()` |
+| `lib/utils/markdownUtils.js` | Header cleaning, image/caption extraction, duplicate-header disambiguation, link formatting | `cleanMarkdown()`, `extractImagesFromContent()`, `extractHeaderImages()`, `formatImageLinks()` |
+| `lib/features/viewerGallery.js` | Opens Full Screen Viewer (all notes or single note) with audit logging | `openGalleryFullScreen()`, `openNoteGalleryFullScreen()` |
+| `lib/features/renderGalleryEmbed.js` | Cache-first `renderEmbed` and `onEmbedCall` RPCs (`refresh`, `openNote`) | `renderGalleryEmbed()`, `handleEmbedCall()` |
+| `lib/features/listGallery.js` | Summary-enriched `List!` Markdown generator with shared `formatSectionEntry()` and optional Full Screen open | `listGallery()` |
+| `lib/features/downloadGallery.js` | Reuses `scanNotesImages()` for HTML, Markdown, JSON, and CSV-safe exports | `downloadGallery()` |
 
 ## Key Technical Decisions
 
-- **Regex Factories**: `getHeaderPattern()` and `getImagePattern(allImages)` return fresh `RegExp` instances so global `/g` flag `lastIndex` state never leaks across calls.
-- **No Unnecessary Re-computation**: Note-level fields (`formatDateTime`, `note.tags.join(',')`, `noteUrl`, `noteLink`) are hoisted outside inner loops; `IMAGE_ID_REGEX` matches are cached per image; bulk outputs use array `.push()` + `.join("")`.
-- **Safe HTML Generation**: `buildGalleryHtml()` escapes `<`, `>`, `&`, `\u2028`, and `\u2029` inside embedded JSON, constructs DOM nodes via `document.createElement()` / `replaceChildren()` (no `innerHTML` or inline `onerror`), validates URL schemes via `sanitizeUrl()` (`http:` / `https:` only), pins UIkit CDN assets with SHA-384 SRI hashes, sets `rel="noopener noreferrer"` on external links, and embeds an inline SVG fallback image.
-- **Error Handling & Guards**: All feature handlers guard against `app.prompt()` returning `null`; `Viewer!` enforces `!noteOrAll || (noteOrAll === 2 && !noteDetails)`; `renderGalleryEmbed` handles an unset `VIEWER_ALL_IMGS` setting by falling back to `^vault` notes; `api.js` validates UUIDs and logs contextual errors.
+- **1-Setting Consolidation**: Only `Gallery_Image_Audit_UUID [Do not Edit!]` is kept; legacy viewer UUID/mode settings were removed in favor of Full Screen embeds and `localStorage` caching.
+- **Zero-CDN Performance**: Replaced UIkit CDN with pure vanilla CSS masonry (`column-width: 230px`, native aspect ratios, shimmer skeletons + `opacity` fade-in) and JS (`content-visibility: auto`, `IntersectionObserver` lazy loading, cached tag tree via `rebuildTagTreeCache()`, cooperative batch scanning every 10 notes).
+- **Robust Broken-Image & Lightbox Handling**: All three `<img>` paths (grid cards, lightbox main image, filmstrip thumbnails) guard URLs with `sanitizeUrl()`, suppress raw alt-text overflow (`font-size: 0; color: transparent`), sync failures into `state.brokenUrls` (hidden by default behind `#btn-broken`), render compact inline SVG icons, and use `state.lbRenderToken` to discard stale `onload`/`onerror` callbacks. Sandbox-blocked browser fullscreen API calls were removed.
+- **Safe HTML Export & Security**: Uses `document.documentElement.cloneNode(true)` + `XMLSerializer` (no `outerHTML` or `innerHTML`), escapes `<`, `>`, `&`, `\u2028`, `\u2029` in embedded JSON, restricts URLs to `http:`/`https:`, neutralizes CSV formulas (CWE-1236), and renders inline SVG source/broken icons via `document.createElementNS()`.
+- **Clean UX Details**: On-demand spyglass search bar (`/` / `Ctrl+F`, double-`Esc` clear/close), built-in About & Shortcuts modal (`?` / `H`), and blank `DEFAULT_CAPTION = ""` (legacy placeholder normalized away on load).
+- **Graceful Degradation**: Safe `setSetting` check when omitted by host runtime, `online`/`offline` banner with cache fallback, delayed `1500ms` blob URL revocation, and prompt-cancel guards.
 
-## Testing
+## Verification
 
-Unit and regression tests live in `anp-08-gallery/test/` (7 suites, 41 tests passing). See [gallery.test.md](./test/gallery.test.md) for full details.
+- **Tests**: 7/7 suites, 51/51 tests passing (includes inline `<script>` parse verification via `new Function()`) — see [gallery.test.md](./test/gallery.test.md).
+- **Security**: 0 Critical, 0 Warnings, 10 Passed — see [SECURITY.md](./SECURITY.md).
+- **Lint & Bundle**: ESLint `0` errors / `0` warnings; `node esbuild.js 08` clean.

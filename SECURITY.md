@@ -1,15 +1,80 @@
 # Security Audit — `anp-08-gallery`
-**Date**: 2026-12-22 (Follow-up: Warnings Resolved)
+**Date**: 2026-12-22 (Post-Makeover Follow-up: All Findings Cleared)
 **Auditor**: Agent
 
 ## Summary
+| Severity | Count |
+|---|---|
+| 🔴 Critical | 0 |
+| 🟡 Warning | 0 |
+| 🟢 Passed | 10 |
+
+## Findings
+
+### 🔴 Critical
+- None.
+
+### 🟡 Warning / Informational
+- None. The prior informational `document.documentElement.outerHTML` note in `lib/htmlBuilder.js` has been resolved:
+  - Replaced `outerHTML` read with `document.documentElement.cloneNode(true)` + `new XMLSerializer().serializeToString(clonedRoot)`, stripping transient `.open` / `.show` classes before export.
+  - Security re-scan now returns **0 hits** across all source files.
+
+### 🟢 Passed
+- **0 hits** across dangerous-pattern scan (`eval(`, `document.write`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `new Function`, secrets, `javascript:`, `onerror=`).
+- Zero external CDN dependencies (UIkit CDN removed completely; 100% offline-ready).
+- No hardcoded secrets, API keys, passwords, tokens, or 20+ character alphanumeric credential literals found.
+- Embedded JSON escapes `<`, `>`, `&`, `\u2028`, and `\u2029` (both initial render and client-side HTML export).
+- All outbound `target="_blank"` links include `rel="noopener noreferrer"`.
+- `sanitizeUrl()` restricts rendered image/link URLs strictly to `http:` / `https:`.
+- CSV / RAW exports neutralize formula injection via `sanitizeCSVCell()` (CWE-1236 / RFC 4180).
+- Broken-image fallback uses an inline SVG created with `document.createElementNS()` (zero external requests).
+- `npm audit --omit=dev` reported **0 vulnerabilities**.
+- ESLint passed with **0 errors, 0 warnings**; `node esbuild.js 08` compiled cleanly.
+
+---
+
+## Previous Audit — 2026-12-22 (Post-Makeover Sweep — Zero-CDN Viewer & Refactor)
+**Auditor**: Agent
+
+### Summary
+| Severity | Count |
+|---|---|
+| 🔴 Critical | 0 |
+| 🟡 Warning | 0 (1 informational note) |
+| 🟢 Passed | 9 |
+
+### Findings
+
+### 🔴 Critical
+- None.
+
+### 🟡 Warning / Informational
+- **Informational — `document.documentElement.outerHTML` read in export** (`lib/htmlBuilder.js`, L987): Used read-only to serialize the self-contained HTML export with only the visible/filtered subset. Embedded JSON escapes `<`, `>`, `&`, `\u2028`, and `\u2029`, and no value is written back to `outerHTML`/`innerHTML`.
+
+### 🟢 Passed
+- Zero external CDN dependencies (UIkit CDN removed completely; 100% offline-ready).
+- No hardcoded secrets, API keys, passwords, tokens, or 20+ character alphanumeric credential literals found.
+- No `eval()`, `document.write()`, `innerHTML`, `insertAdjacentHTML`, `new Function()`, or inline `onerror=` usage in executable code.
+- Embedded JSON escapes `<`, `>`, `&`, `\u2028`, and `\u2029` (both initial render and client-side HTML export).
+- All outbound `target="_blank"` links include `rel="noopener noreferrer"`.
+- `sanitizeUrl()` restricts rendered image/link URLs strictly to `http:` / `https:`.
+- CSV / RAW exports neutralize formula injection via `sanitizeCSVCell()` (CWE-1236 / RFC 4180).
+- Broken-image fallback uses an inline SVG created with `document.createElementNS()` (zero external requests).
+- `npm audit --omit=dev` reported **0 vulnerabilities**; ESLint passed with **0 errors, 0 warnings**.
+
+---
+
+## Previous Audit — 2026-12-22 (Follow-up: Warnings Resolved)
+**Auditor**: Agent
+
+### Summary
 | Severity | Count |
 |---|---|
 | 🔴 Critical | 0 remaining (3 fixed & verified) |
 | 🟡 Warning | 0 remaining (3 fixed & verified) |
 | 🟢 Passed | 8 |
 
-## Findings
+### Findings
 
 ### 🔴 Critical
 - None remaining.

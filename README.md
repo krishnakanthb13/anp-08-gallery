@@ -1,6 +1,6 @@
 # Gallery (`anp-08-gallery`)
 
-An Amplenote plugin that collects, lists, exports, and interactively views images embedded across your Amplenote notes — using existing image URLs without duplicating media files.
+An Amplenote plugin that collects, caches, lists, exports, and interactively views images embedded across your Amplenote notes — using existing image URLs without duplicating media files.
 
 ## Quick Start
 
@@ -8,43 +8,46 @@ An Amplenote plugin that collects, lists, exports, and interactively views image
    ```bash
    node esbuild.js 08
    ```
-   This outputs the compiled single-file plugin at `anp-08-gallery/build/gallery.compiled.js`.
-2. **Install in Amplenote**: Paste or upload the contents of `build/gallery.compiled.js` into a custom plugin in your Amplenote account settings.
-3. **Run an action** via the App Options palette:
-   - **`List!`** — Generate a formatted Markdown gallery note (Document or Table layout, optional Header segregation).
-   - **`Download!`** — Export collected images as a standalone HTML gallery, Markdown links, JSON, or RAW CSV-like text file.
-   - **`Viewer!`** — Embed an interactive lightbox gallery inside a dedicated viewer note (all notes) or a single note.
+   Outputs the self-contained compiled plugin at `anp-08-gallery/build/gallery.compiled.js`.
+2. **Install in Amplenote**: Paste or upload `build/gallery.compiled.js` into a custom plugin note in Amplenote.
+3. **Launch from Quick Open (`Ctrl+O` / `Cmd+O`) or Note Menu**:
+   - **`Gallery (Full Screen)`** — Opens the responsive full-screen gallery dashboard with tag tree and lightbox.
+   - **`Open Images in Gallery`** (`noteOption`) — Opens Full Screen Viewer scoped to the active note.
+   - **`List!`** — Creates a summary-enriched Markdown gallery note (with optional checkbox to open filtered results directly in Full Screen Viewer).
+   - **`Download!`** — Exports images as zero-CDN standalone HTML, Markdown, JSON, or RFC 4180 / CWE-1236-safe CSV.
 
 ## Features
 
-- **Flexible Tag Filtering**: Filter notes by **OR** tags (each tag searched separately), **AND** tags (combined tag match), or both — with automatic deduplication.
-- **Image Source Scope**: Toggle between **Amplenote-hosted images only** (`https://images.amplenote.com/...`) and **all markdown images**.
-- **Header-Level Segregation (`List!`)**: Group images under the nearest H1–H3 header with duplicate-header disambiguation and deep links.
-- **Multiple Export Formats (`Download!`)**:
-  - **HTML Gallery** — Standalone UIkit 3.21.9 lightbox gallery with tag filter buttons (SRI-verified CDN assets, XSS-safe DOM rendering, inline SVG fallback).
-  - **Markdown Links** — Ready-to-paste markdown image links.
-  - **JSON** — Deduplicated structured metadata (note tags, links, timestamps, image URL, caption).
-  - **RAW** — Comma-delimited flat export.
-- **Interactive Embedded Viewer (`Viewer!` / `renderEmbed`)**: Browse images directly inside Amplenote with tag filtering and lightbox autoplay.
-- **Audit Logging**: Automatically maintains an `Image Gallery Audit` note under `-reports/-image-gallery` recording each run.
+- **Responsive Full Screen Viewer**: Uses native `app.openEmbed` with narrow-screen breakpoints (`≤ 760px` slide-over tag drawer + bottom-sheet lightbox info, `≤ 560px` 2-column grid, `≤ 340px` single-column stack).
+- **Zero-CDN, 100% Offline HTML Engine**: Pure vanilla CSS Grid + JS lightbox (~15 KB UI template, no UIkit CDN), instant load, zero external script failures.
+- **Native-Aspect Masonry & Smooth Loading**: CSS masonry columns display images at their natural aspect ratios with shimmer skeletons, smooth `opacity` fade-in, staggered entrance, and `prefers-reduced-motion` support.
+- **8 Cycling Themes (4 Light + 4 Dark)**: `light`, `sepia`, `matcha`, `nord-light`, `midnight`, `nord`, `dracula`, `emerald` with `T` keyboard shortcut, `localStorage` persistence, and theme-aware custom thin scrollbars.
+- **Hierarchical Collapsible Tag Tree**: Left sidebar parses `/` nested tags with image counts, **All Images**, **Untagged**, live tag search, and **OR / AND** toggle.
+- **On-Demand Spyglass Search & Shortcuts Modal**: Click the spyglass icon (or press **`/`** / **`Ctrl+F`**) to reveal a second-row search bar (`Esc` clears, second `Esc` closes). Press **`?`** / **`H`** for the built-in About & Shortcuts modal.
+- **View / Hide Controls**: Toggle the tag sidebar, card captions, hide/restore individual images (`Hidden (N)`), and show/hide broken images (`Broken (N)`, hidden by default).
+- **Load & Export Visible On-Screen Images**: `IntersectionObserver` lazy-loading + **Lazy On / Load All** toggle + client-side exports for **On-Screen Visible** (HTML, JSON, CSV, Markdown) with zero backend calls.
+- **Cloud & Globe Source Icons**: Inline SVG cloud (Amplenote-hosted) and globe (external) icons on cards, header filter buttons, and lightbox info panel.
+- **Persistent Caching & Offline Handling**: Tiered in-memory + `localStorage` cache with **Refresh** button and last-refreshed timestamp, plus graceful offline banner when `navigator.onLine` is false.
+- **Minimal Broken-Image Icons**: Failed images (in grid, lightbox, and filmstrip) stop spinning immediately and render as compact inline SVG icons with tooltips and a **Retry** button.
+- **Upgraded Lightbox**: Zoom (`+`/`-`/wheel/double-click), pan, keyboard navigation (`←`/`→`, `Space` slideshow, `I` info drawer, `Esc` close), rich metadata panel, Copy URL, Open Note, Hide Image, and bottom filmstrip bar.
+- **Blank Missing Captions**: Images without captions leave the caption row hidden instead of showing placeholder text.
+- **Fixed Independent Scrolling**: Full-height `100vh` flex shell with independent scrollable tag tree and gallery pane (`overscroll-behavior: contain`).
 
-## Configuration
+## Configuration (Consolidated: 3 → 1 Setting)
 
-The plugin manages three internal Amplenote settings automatically (do not edit manually):
+Only **1** setting is required (the legacy viewer UUID and mode settings are obsolete):
 
 | Setting Key | Purpose |
 |---|---|
-| `Gallery_Image_Audit_UUID [Do not Edit!]` | UUID of the `Image Gallery Audit` note |
-| `Gallery_Image_Viewer_UUID [Do not Edit!]` | UUID of the `Gallery: Image Viewer` note |
-| `Gallery_Image_Viewer_AllImgs [Do not Edit!]` | Stores `<mode>,<uuid>` (`1` = all notes, `2` = single note) for `renderEmbed` |
+| `Gallery_Image_Audit_UUID [Do not Edit!]` | UUID of the `Image Gallery Audit` note under `-reports/-image-gallery` |
 
 ## Development & Verification
 
 ```bash
-# Run unit and regression tests (7 suites, 41 tests)
+# Run unit and regression tests (7 suites, 51 tests)
 $env:NODE_OPTIONS="--experimental-vm-modules"; npx jest "anp-08-gallery/test" --testEnvironment=jsdom --verbose
 
-# Lint source files
+# Lint source files (0 errors, 0 warnings)
 npx eslint "anp-08-gallery/gallery.js" "anp-08-gallery/lib"
 
 # Build compiled plugin
@@ -53,9 +56,9 @@ node esbuild.js 08
 
 ## Documentation
 
-- [Code Documentation](./CODE_DOCUMENTATION.md) — Module layout, architecture, and API contracts.
-- [Design Philosophy](./DESIGN_PHILOSOPHY.md) — Design principles and architectural rationale.
-- [Security Audit](./SECURITY.md) — Vulnerability sweep, XSS/SRI fixes, and verification log.
+- [Code Documentation](./CODE_DOCUMENTATION.md) — Architecture and module map.
+- [Design Philosophy](./DESIGN_PHILOSOPHY.md) — Core design principles.
+- [Security Audit](./SECURITY.md) — XSS, SRI, and CSV formula-injection hardening log.
 - [Test Report](./test/gallery.test.md) — Jest execution summary and regression coverage.
 
 ## License

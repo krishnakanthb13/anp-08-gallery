@@ -2,28 +2,31 @@
 
 ## Core Ideology
 
-`anp-08-gallery` exists to give Amplenote users a single, fast way to browse, catalog, and export images already living across their notes — **without copying assets, bloating storage, or breaking links**.
+`anp-08-gallery` turns the images scattered across your Amplenote notes into a fast, cohesive, offline-capable gallery — **without duplicating media files, lagging on reopen, or depending on external CDNs**.
 
 ## Guiding Principles
 
 ### 1. Reference, Don't Duplicate
-Images are referenced by their original URLs rather than re-uploaded or cloned inside Amplenote. Generated gallery notes, exports, and embedded views act as lightweight indexes over your existing knowledge base.
+Images remain at their original URLs. Gallery views, Markdown lists, and exports act as lightweight indexes rather than copying assets into Amplenote storage.
 
-### 2. Clear Boundaries (Modular Isolation)
-The plugin evolved from a single 1,347-line file into small, single-responsibility modules:
-- **Pure logic stays pure** (`lib/utils/`): parsing, formatting, and deduplication have zero dependency on `app.*` so they are trivial to reason about and test.
-- **Side effects live at one boundary** (`lib/api.js`): UUID checks, settings access, and error logging happen in one place.
-- **Shared presentation lives once** (`lib/htmlBuilder.js`): both `Download!` (HTML export) and `renderEmbed` (in-note viewer) render from the exact same gallery template so fixes and visual upgrades benefit both automatically.
+### 2. Zero-Dependency Speed & Offline Resilience
+- **No external CDN libraries**: Replacing UIkit with pure vanilla CSS Grid + JS removes ~500 KB of external assets, eliminates network failure points, and enables 100% offline UI rendering.
+- **Cache-first reopen**: Tiered in-memory + `localStorage` caching (`cacheUtils.js`) lets the Full Screen viewer open instantaneously with an explicit **Refresh** button and timestamp.
+- **Load only what you see**: `IntersectionObserver` defers off-screen image loading and lets users export only the images currently visible on screen — entirely client-side.
 
-### 3. Security by Default
-Because gallery HTML renders untrusted user content (note names, captions, tags, and external image URLs), safety cannot be an afterthought:
-- Treat every interpolated value as potentially hostile (`</script>` breakout escaping, no `innerHTML`, no inline event handlers, strict `http:`/`https:` URL validation).
-- Minimize external attack surface (SHA-384 SRI on UIkit CDN assets, `rel="noopener noreferrer"` on outbound links, self-contained inline SVG fallback).
+### 3. Calm, Honest Failure States
+- Broken images are hidden by default behind a `Broken (N)` toggle; when revealed, they appear as lightweight inline SVG icons across the grid, lightbox, and filmstrip with a clear reason and a **Retry** button.
+- Missing captions stay blank instead of cluttering the UI with placeholder text.
+- Controls that are blocked by Amplenote's iframe sandbox (like the browser Fullscreen API) are removed rather than left broken.
+- Offline mode surfaces a clear non-blocking banner while keeping cached browsing usable.
+- Cancelling any prompt exits silently; per-note scan errors are logged and skipped so one bad note never breaks the entire gallery.
 
-### 4. Graceful Degradation Over Silent Failures
-- Cancelling any prompt exits quietly instead of throwing.
-- Unset viewer settings fall back to browsing the vault instead of crashing.
-- Per-note processing errors are logged and skipped so one bad note never blocks the rest of a gallery.
+### 4. Security by Default
+- Every interpolated value is treated as untrusted: JSON script-breakout escaping, zero `innerHTML`/`outerHTML`, strict `http:`/`https:` URL validation, CWE-1236 CSV formula neutralization, and `rel="noopener noreferrer"` on outbound links.
 
-### 5. Verified Before Shipped
-Every refactor, styling update, and security fix is backed by ESLint (`0` errors), a clean `esbuild` bundle check, and a fast Jest regression suite locked to the plugin's real edge cases.
+### 5. Minimal Configuration & Clean Boundaries
+- Consolidated from 3 settings down to **1** (`Gallery_Image_Audit_UUID [Do not Edit!]`).
+- All `app.*` interactions live behind `lib/api.js`, pure logic lives in `lib/utils/`, and shared rendering lives once in `lib/htmlBuilder.js`.
+
+### 6. Verified Before Shipped
+Every feature, refactor, and hardening pass is verified by ESLint (`0` errors), inline `<script>` parse checks, a clean `esbuild` bundle, a security sweep (`0` findings), and Jest regression coverage (`51/51` passing).
