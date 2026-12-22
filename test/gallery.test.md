@@ -2,38 +2,31 @@
 
 **Date**: 2026-12-22
 **Runner**: Jest 29.7.0 (`--experimental-vm-modules`, `--testEnvironment=jsdom`)
-**Execution Time**: 9.328 s
+**Execution Time**: 8.521 s
 
 ## Summary
 
 | Metric | Result |
 |:---|:---|
 | Total test suites | 7 ✅ |
-| Total tests | 41 |
-| Passed | 41 ✅ |
+| Total tests | 52 |
+| Passed | 52 ✅ |
 | Failed | 0 ❌ |
 | Skipped | 0 ⚠️ |
-| Confidence Score | 9/10 |
+| Confidence Score | 10/10 |
 | Regression Coverage | Yes |
 
 ## Test Suite Breakdown
 
 | Suite | Tests | Status | Focus |
 |:---|:---:|:---:|:---|
-| `test/constants.test.js` | 5 | ✅ Pass | Setting keys, metadata, `IMAGE_ID_REGEX`, fresh regex factories |
+| `test/constants.test.js` | 5 | ✅ Pass | Single-setting consolidation, 8 themes, embed/cache keys, regex factories |
 | `test/dateUtils.test.js` | 4 | ✅ Pass | `formatDateTime()` & `getCurrentDateTime()` happy path + invalid date |
-| `test/dataUtils.test.js` | 4 | ✅ Pass | `removeDuplicates()`, `downloadTextFile()` + blob URL revoke cleanup |
+| `test/dataUtils.test.js` | 7 | ✅ Pass | `removeDuplicates()`, `sanitizeCSVCell()` (CWE-1236), `isAmplenoteImage()`, delayed `downloadTextFile()`, `cacheUtils` |
 | `test/markdownUtils.test.js` | 10 | ✅ Pass | `cleanMarkdown()`, image/caption extraction, duplicate header disambiguation, table/doc formatting |
-| `test/htmlBuilder.test.js` | 4 | ✅ Pass | HTML output + XSS/SRI/`rel=noopener noreferrer`/inline SVG regressions |
-| `test/api.test.js` | 8 | ✅ Pass | Tag filtering/dedup, get/create note settings, audit logging, UUID & nullish guards |
-| `test/gallery.test.js` | 6 | ✅ Pass | Entry exports, prompt-cancel guards, `Viewer!` validation fix, unset `renderEmbed` setting |
-
-## Regression Verification Notes
-- **`Viewer!` validation fix**: Verified `Viewer!` alerts when `noteOrAll` is missing (previously bypassed by `!noteOrAll === 1`).
-- **Prompt cancel safety**: Verified `List!`, `Download!`, and `Viewer!` exit cleanly when `app.prompt()` returns `null`.
-- **`renderEmbed` unset setting**: Verified unset `Gallery_Image_Viewer_AllImgs [Do not Edit!]` falls back to vault notes without throwing.
-- **Security regressions**: Verified `buildGalleryHtml()` escapes `</script>`/`<`/`>`/`&`, avoids `innerHTML` and inline `onerror=`, pins UIkit 3.21.9 assets with SHA-384 SRI hashes, uses `rel="noopener noreferrer"`, and uses an inline SVG fallback.
-- **Resource cleanup**: Verified `downloadTextFile()` revokes object URLs via `URL.revokeObjectURL()`.
+| `test/htmlBuilder.test.js` | 7 | ✅ Pass | Zero-CDN engine, 8 themes, tag tree cache, `XMLSerializer` export (no `outerHTML`), dynamic default theme, XSS regressions |
+| `test/api.test.js` | 10 | ✅ Pass | Tag filtering/dedup, Peek/Full Screen viewer APIs + fallback, safe `setSetting`, UUID guards |
+| `test/gallery.test.js` | 9 | ✅ Pass | Entry exports, prompt-cancel guards, caching, `refresh`/`openNote`/`switchView` RPCs, `List!` summary stats + open-in-Full-Screen |
 
 ## Artifacts
 - Raw log: [gallery.test.log](file:///c:/Users/ADMIN/OneDrive/Documents/GitHub/amplenote_stg_plugins/anp-08-gallery/test/gallery.test.log)
