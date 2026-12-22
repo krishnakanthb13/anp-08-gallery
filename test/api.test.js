@@ -6,10 +6,12 @@ import {
     findNoteByUuid,
     navigateToNote,
     getSetting,
+    setSetting,
     getPluginUuid,
     filterNotesByTags,
     getOrCreateNoteBySetting,
     appendAuditReport,
+    openFullScreenViewer,
 } from "../lib/api.js";
 import { SETTINGS_KEYS, AUDIT_NOTE_NAME, REPORT_TAG } from "../lib/constants.js";
 
@@ -23,6 +25,8 @@ function createMockApp(overrides = {}) {
         filterNotes: jest.fn(),
         setSetting: jest.fn(),
         navigate: jest.fn(),
+        openSidebarEmbed: jest.fn().mockResolvedValue(true),
+        openEmbed: jest.fn().mockResolvedValue(true),
         settings: {},
         context: { pluginUUID: "plugin-uuid-123" },
         ...overrides,
@@ -55,17 +59,10 @@ describe("api — Happy Path", () => {
     });
 
     it("getOrCreateNoteBySetting returns existing UUID without creating a note", async () => {
-        app.settings[SETTINGS_KEYS.VIEWER_UUID] = "existing-uuid";
-        const uuid = await getOrCreateNoteBySetting(app, SETTINGS_KEYS.VIEWER_UUID, "Viewer", REPORT_TAG);
+        app.settings[SETTINGS_KEYS.AUDIT_UUID] = "existing-uuid";
+        const uuid = await getOrCreateNoteBySetting(app, SETTINGS_KEYS.AUDIT_UUID, AUDIT_NOTE_NAME, REPORT_TAG);
         expect(uuid).toBe("existing-uuid");
         expect(app.createNote).not.toHaveBeenCalled();
-    });
-
-    it("getOrCreateNoteBySetting creates and stores UUID when missing", async () => {
-        app.createNote.mockResolvedValueOnce("new-uuid");
-        const uuid = await getOrCreateNoteBySetting(app, SETTINGS_KEYS.VIEWER_UUID, "Viewer", REPORT_TAG);
-        expect(uuid).toBe("new-uuid");
-        expect(app.setSetting).toHaveBeenCalledWith(SETTINGS_KEYS.VIEWER_UUID, "new-uuid");
     });
 
     it("appendAuditReport creates audit note if absent and inserts report content", async () => {
@@ -75,10 +72,16 @@ describe("api — Happy Path", () => {
         expect(app.createNote).toHaveBeenCalledWith(AUDIT_NOTE_NAME, REPORT_TAG);
         expect(app.insertNoteContent).toHaveBeenCalledWith({ uuid: "audit-uuid" }, "- entry");
     });
+
+    it("openFullScreenViewer uses openEmbed and navigates to plugin note", async () => {
+        await openFullScreenViewer(app, { tagNamesOr: "photos" });
+        expect(app.openEmbed).toHaveBeenCalledWith({ view: "fullscreen", tagNamesOr: "photos" });
+        expect(app.navigate).toHaveBeenCalledWith("https://www.amplenote.com/notes/plugin-uuid-123");
+    });
 });
 
 describe("api — Error Handling & Validation", () => {
-    it("throws on missing/invalid UUID for getNoteContent, replaceNoteContent, insertNoteContent, navigateToNote", async () => {
+    it("throws on missing/invalid UUID for note operations", async () => {
         const app = createMockApp();
         await expect(getNoteContent(app, "")).rejects.toThrow("valid note UUID");
         await expect(replaceNoteContent(app, null, "x")).rejects.toThrow("valid note UUID");
@@ -90,6 +93,13 @@ describe("api — Error Handling & Validation", () => {
         const app = createMockApp();
         expect(await findNoteByUuid(app, "")).toBeNull();
         expect(app.findNote).not.toHaveBeenCalled();
+    });
+
+    it("setSetting skips gracefully when host runtime omits app.setSetting", async () => {
+        const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+        const app = createMockApp({ setSetting: undefined });
+        await expect(setSetting(app, "k", "v")).resolves.toBeUndefined();
+        warnSpy.mockRestore();
     });
 
     it("getSetting and getPluginUuid handle nullish app gracefully", () => {

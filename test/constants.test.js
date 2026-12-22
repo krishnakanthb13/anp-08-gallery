@@ -3,11 +3,12 @@ import {
     SETTINGS_KEYS,
     REPORT_TAG,
     AUDIT_NOTE_NAME,
-    VIEWER_NOTE_NAME,
-    ALL_NOTES_PLACEHOLDER_UUID,
     IMAGE_RESOLUTION,
     DEFAULT_CAPTION,
     IMAGE_ID_REGEX,
+    EMBED_CONFIG,
+    CACHE_KEYS,
+    THEMES,
     getHeaderPattern,
     getImagePattern,
     HORIZONTAL_LINE,
@@ -16,19 +17,26 @@ import {
 } from "../lib/constants.js";
 
 describe("constants — Happy Path", () => {
-    it("exports expected setting keys and metadata constants", () => {
+    it("consolidates settings down to a single AUDIT_UUID key", () => {
+        expect(Object.keys(SETTINGS_KEYS)).toEqual(["AUDIT_UUID"]);
         expect(SETTINGS_KEYS.AUDIT_UUID).toBe("Gallery_Image_Audit_UUID [Do not Edit!]");
-        expect(SETTINGS_KEYS.VIEWER_UUID).toBe("Gallery_Image_Viewer_UUID [Do not Edit!]");
-        expect(SETTINGS_KEYS.VIEWER_ALL_IMGS).toBe("Gallery_Image_Viewer_AllImgs [Do not Edit!]");
+    });
+
+    it("exports metadata, embed, cache, and 8-theme cycling definitions", () => {
         expect(REPORT_TAG).toEqual(["-reports/-image-gallery"]);
         expect(AUDIT_NOTE_NAME).toBe("Image Gallery Audit");
-        expect(VIEWER_NOTE_NAME).toBe("Gallery: Image Viewer");
-        expect(ALL_NOTES_PLACEHOLDER_UUID).toBe("00000000-0000-0000-0000-000000000000");
+        expect(EMBED_CONFIG.aspectRatio).toBeGreaterThan(0);
+        expect(CACHE_KEYS.GALLERY_DATA).toBeTruthy();
+        expect(CACHE_KEYS.THEME).toBeTruthy();
+        expect(CACHE_KEYS.HIDDEN_IMAGES).toBeTruthy();
+        expect(THEMES).toHaveLength(8);
+        expect(THEMES.filter((t) => t.type === "light")).toHaveLength(4);
+        expect(THEMES.filter((t) => t.type === "dark")).toHaveLength(4);
         expect(IMAGE_RESOLUTION).toBe("300");
-        expect(DEFAULT_CAPTION).toBeTruthy();
+        expect(DEFAULT_CAPTION).toBe("");
         expect(HORIZONTAL_LINE).toContain("---");
         expect(GALLERY_INTRO).toContain("Welcome to your Gallery!");
-        expect(TABLE_HEADER).toContain("| Note | Tags | Created | Updated | Images |");
+        expect(TABLE_HEADER).toContain("| Note | Source | Tags |");
     });
 
     it("extracts image identifier using IMAGE_ID_REGEX", () => {
@@ -44,24 +52,15 @@ describe("constants — Happy Path", () => {
         expect(first.multiline).toBe(true);
     });
 
-    it("matches Amplenote-only images when allImages is false", () => {
-        const pattern = getImagePattern(false);
+    it("matches Amplenote-only images when allImages is false and all images when true", () => {
         const content = [
             "![a](https://images.amplenote.com/id-1.png)",
             "![b](https://example.com/other.png)",
         ].join("\n");
-        const matches = [...content.matchAll(pattern)].map((m) => m[1]);
-        expect(matches).toEqual(["https://images.amplenote.com/id-1.png"]);
-    });
-
-    it("matches all images when allImages is true", () => {
-        const pattern = getImagePattern(true);
-        const content = [
-            "![a](https://images.amplenote.com/id-1.png)",
-            "![b](https://example.com/other.png)",
-        ].join("\n");
-        const matches = [...content.matchAll(pattern)].map((m) => m[1]);
-        expect(matches).toEqual([
+        expect([...content.matchAll(getImagePattern(false))].map((m) => m[1])).toEqual([
+            "https://images.amplenote.com/id-1.png",
+        ]);
+        expect([...content.matchAll(getImagePattern(true))].map((m) => m[1])).toEqual([
             "https://images.amplenote.com/id-1.png",
             "https://example.com/other.png",
         ]);
