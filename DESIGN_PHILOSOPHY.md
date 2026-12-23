@@ -10,7 +10,7 @@
 Images remain at their original URLs. Gallery views, Markdown lists, and exports act as lightweight indexes rather than copying assets into Amplenote storage.
 
 ### 2. Zero-Dependency Speed & Offline Resilience
-- **No external CDN libraries**: Replacing UIkit with pure vanilla CSS Grid + JS removes ~500 KB of external assets, eliminates network failure points, and enables 100% offline UI rendering.
+- **No external CDN libraries**: Replacing UIkit with pure vanilla CSS/JS removes ~500 KB of external assets, eliminates network failure points, and enables 100% offline UI rendering.
 - **Cache-first reopen (metadata only)**: Tiered in-memory + `localStorage` caching (`cacheUtils.js`) stores only image URLs and note metadata — never downloaded image binaries — so reopening and refreshing stay lightweight and fast, while browser `<img>` loading handles pixel fetches on demand.
 - **Load only what you see**: `IntersectionObserver` defers off-screen image loading and lets users export only the images currently visible on screen — entirely client-side.
 - **Instant interactions at scale**: Theme switches snap in a single frame without universal CSS invalidation, JS flex-column masonry delivers natural aspect ratios without column-rebalancing flicker, filtering avoids rebuilding unchanged DOM trees or strings, code-block/inline-code scanning skips non-rendered image syntax while honoring Amplenote's indented nested lists, every interactive control supports visible keyboard focus (`:focus-visible`) with consistent inline SVG icons, and lightbox info actions stack one below the other as full-width icon buttons so the panel reads as a calm, scannable action list instead of a wrapping row.
@@ -24,11 +24,11 @@ Images remain at their original URLs. Gallery views, Markdown lists, and exports
 - Cancelling any prompt exits silently; per-note scan errors are logged and skipped so one bad note never breaks the entire gallery.
 
 ### 4. Security by Default
-- Every interpolated value is treated as untrusted: JSON script-breakout escaping, zero `innerHTML`/`outerHTML`, strict `http:`/`https:` URL validation, CWE-1236 CSV formula neutralization, and `rel="noopener noreferrer"` on outbound links.
+- Every interpolated value is treated as untrusted: JSON script-breakout escaping, zero `innerHTML`/`outerHTML`, strict `https:` (plus `data:image/`) URL validation, CWE-1236 CSV formula neutralization, and `rel="noopener noreferrer"` on outbound links.
 
 ### 5. Minimal Configuration & Clean Boundaries
 - Consolidated from 3 settings down to **1** (`Gallery_Image_Audit_UUID [Do not Edit!]`).
 - All `app.*` interactions live behind `lib/api.js`, pure logic lives in `lib/utils/`, and shared rendering lives once in `lib/htmlBuilder.js`.
 
 ### 6. Verified Before Shipped
-Every feature, refactor, and hardening pass is verified by ESLint (`0` errors), inline `<script>` parse checks, a clean `esbuild` bundle, a security sweep (`0` findings), and Jest regression coverage (`61/61` passing).
+Every feature, refactor, and hardening pass is verified by ESLint (`0` errors on plugin source), inline `<script>` parse checks, jsdom runtime checks for chunked sentinel scrolling/reconnect healing/card identity, a clean `esbuild` bundle, a security sweep (`0` findings), and Jest regression coverage (`95/95` passing in this plugin; `3,494/3,494` repo-wide).

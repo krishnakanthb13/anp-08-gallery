@@ -1,50 +1,113 @@
-anp-08-gallery
-- The viewer should be changed to peek viewer in sidebar and full screenviewer, from existing view as embed in a note
-- See how list can be updated or changed or modified to a newer way of viewing or listing
-- How can we improve the download option - The downloaded html should be efficient, even the html viewer should be efficient
-- As efficient it should be, non of the features should be taken away, it should be and functional as it is currently or even better good
-- Add in Themes - with a cycling themes
-- Add View and Hide button - It should work accordingly
-- Also Add an option, to download and load only the images viewed on the screen, nothing in the backend
-- Fix the scrolling issue,
-- Improve the tag selection on the header, if possible add it as a tree on the left sidebar or something
-= Total makeover, it should be the best photo gallery viewer out there
-- Also the photo full screen viewer, with whatever necessary info displayed needs a upgrade
-= Also make use of the all the common-issues-and-fixes suggestions which can be used in this plugin and improved in anyway
-- See if you can keep a cache in the browser or something, so with a refresh button, with info when it was refreshed, should load from cache, and this way when opening or reopening it is way faster, and does not lag everytime - this was implemented in anp-18 - refer to it if needed
-- Also should handle errors of if no internet is avaliable, properly and gracefully - or in case of any other errors, should handle it
-- Also should have a small icon or something - it is is a amplenote image, or non-amplenote image etc
-- Also currently there are 3 settings, which are necesary based on above decisions and which are not, which ever is necessary keep as single setting if possible
-- failed images keep spinning - see if you can give it an static image to make the user understand its broken for a reason.
+# Deep Audit — `anp-08-gallery` (ds.md) — Fix Status
 
+**Date**: 2026-12-23 (audit + remediation pass; follow-up verification/bugfix pass)
+**Scope**: All 23 findings from the initial audit were fixed; a subsequent verification pass found and fixed additional missed/regressed issues (see §Follow-up pass). Cross-referenced against `amplenote_help_docs/` and `amplenote_references/` before coding (details in §Docs cross-reference).
+**Verification (final run)**:
+- Gallery Jest: **8 suites / 95 tests passed** (`NODE_OPTIONS=--experimental-vm-modules npx jest anp-08-gallery/test --testEnvironment=jsdom`), including 2 new runtime jsdom suites/4 tests for chunk sentinel scrolling, reconnect healing, duplicate card identity, and Clear Cache prefs preservation.
+- Full repo Jest: **305 suites / 3,494 tests passed** on the initial audit run; not re-run after the plugin-scoped follow-up (changes confined to `anp-08-gallery/`).
+- ESLint on `anp-08-gallery/gallery.js` + `lib/`: **0 errors, 0 warnings** (two pre-existing test-file lint errors in `test/dataUtils.test.js`/`test/markdownUtils.test.js` — `HTMLAnchorElement` global, unused `stripCodeContent` import — exist unchanged in HEAD and were left alone; see §Known pre-existing)
+- Bundle: `node esbuild.js 08` clean → `build/gallery.compiled.js` (**154,348 bytes**)
 
 ---
 
-## Implementation Summary (2026-12-22)
+## Fix status by finding
 
-All 17 requirements above have been implemented and verified (`ESLint`: 0 errors, `Jest`: 7/7 suites & 48/48 tests passed, `esbuild`: clean build at `build/gallery.compiled.js`).
-
-| # | Requirement | Status | Where Implemented |
+| # | Finding | Status | Where fixed / notes |
 |---|---|---|---|
-| 1 | Peek Viewer (sidebar) & Full Screen Viewer (replacing note embed) | ✅ Done | `lib/api.js`, `lib/features/viewerGallery.js`, `gallery.js` (`appOption` + `noteOption`) |
-| 2 | Modernized `List!` view/listing | ✅ Done | `lib/features/listGallery.js` (summary stats, `AN`/`EXT` source column, optional open-in-Full-Screen checkbox) |
-| 3 | Efficient HTML export & viewer | ✅ Done | `lib/htmlBuilder.js` (zero-CDN vanilla CSS Grid + JS, lazy loading, `content-visibility: auto`) |
-| 4 | All existing features retained or improved | ✅ Done | `List!`, `Download!` (HTML/MD/JSON/CSV-RAW), OR/AND tags, AN/all toggle, header seg, audit log |
-| 5 | Cycling themes | ✅ Done | 8 themes (4 light + 4 dark), `T` shortcut, `localStorage` persistence, theme-aware scrollbars |
-| 6 | View & Hide controls | ✅ Done | Toggle Tag Tree sidebar, card captions, and individual hide/restore images (`Hidden (N)`) |
-| 7 | Load & export only visible on-screen images (zero backend) | ✅ Done | `IntersectionObserver` viewport tracking, `Lazy On / Load All`, client-side Visible HTML/JSON/CSV/MD exports |
-| 8 | Fixed scrolling issue | ✅ Done | Full-height `100vh` flex shell with independent scrollable sidebar and gallery pane (`overscroll-behavior: contain`) |
-| 9 | Left sidebar Tag Tree | ✅ Done | Collapsible hierarchical `/` nested tag tree with counts, All Images, Untagged, search, OR/AND toggle |
-| 10 | Total gallery makeover | ✅ Done | `lib/htmlBuilder.js` complete redesign |
-| 11 | Upgraded Full Screen Lightbox | ✅ Done | Zoom/pan, wheel, double-click, slideshow (`Space`), metadata drawer (`I`), fullscreen (`F`), stacked icon actions (star Favorite, link Copy URL, external-link Open Note, eye-off Hide/Restore — one below the other), filmstrip |
-| 12 | `common-issues-and-fixes` applied | ✅ Done | `persistent-offline-caching.md`, `cycling-themes.md`, `download-options.md` (1500ms revoke + CWE-1236 CSV), `spa-iframe-sandbox-conflicts.md` |
-| 13 | Browser cache + Refresh button + timestamp (`anp-18` pattern) | ✅ Done | `lib/utils/cacheUtils.js`, `lib/features/renderGalleryEmbed.js`, `Refreshed:` pill & `↻ Refresh` RPC |
-| 14 | Graceful offline & error handling | ✅ Done | `navigator.onLine` / `online` / `offline` banner, cache fallback on scan errors, toast/status errors |
-| 15 | Amplenote vs Non-Amplenote indicator | ✅ Done | `AN` / `EXT` badges on cards & lightbox + `All` / `AN` / `EXT` filter pills |
-| 16 | Settings consolidated (3 → 1) | ✅ Done | `lib/constants.js` keeps only `Gallery_Image_Audit_UUID [Do not Edit!]` |
-| 17 | Static broken-image placeholder (stop spinning) | ✅ Done | Inline SVG broken-image card with reason (`Offline`, `Failed to load`, `Invalid URL`) + **Retry** button |
+| A1 🔴 | AND-tag path unioned instead of intersecting | ✅ Fixed (+follow-up) | `lib/api.js` `filterNotesByTags` now normalizes array/comma `type: "tags"` prompt values, unions OR tags, intersects every AND tag tag-by-tag and with the OR union, dedupes by UUID, and returns matched handles directly (no extra `findNote` round trips). Tests rewritten (`test/api.test.js`: intersection + multi-OR dedupe + multi-AND/array inputs + vault fallback). Docs: `CODE_DOCUMENTATION.md` "Host Tag Filtering Semantics". |
+| A2 🟠 | Stored audit UUID trusted without validation | ✅ Fixed (+follow-up) | `getOrCreateNoteBySetting` validates via `findNoteByUuid`; dead UUID (`null`) → warn + recreate + overwrite setting; lookup **errors now propagate** (`findNoteByUuid` rethrows) so a transient host failure never creates a duplicate audit note; guards empty `createNote` result. Tests: dead-UUID recreation, lookup-error propagation, empty-UUID throw. |
+| A3 🟠 | Scoped opens never cached; freshness misleading | ✅ Partially fixed (honest reporting) | Scoped scans still re-scan by design (single-note/tag sets change often), but `scoped` is now threaded into `CONFIG` and the status modal says "Scoped scan completed". Full scoped caching was judged higher-risk than valuable; see §Deferred. |
+| A4 🟠 | `failedCount` silently dropped by all callers | ✅ Fixed | `renderGalleryEmbed` threads `failedCount` into `CONFIG` → status modal meta ("N note(s) could not be read"); `List!` summary + audit include unreadable count; `Download!` audit includes it; refresh RPC returns it. Test asserts `"failedCount":1`. |
+| A5 🟡 | `QuotaExceededError` swallowed; cache silently lost | ✅ Fixed (+follow-up) | `saveGalleryCache` retries with a trimmed payload (`tagsList`/`href` dropped) and flags `degraded`; the flag is now surfaced on fresh scan (`renderGalleryEmbed`), cache fallback, cache reopen, and Refresh completion meta (`htmlBuilder`). Test: quota retry sets `degraded`; `renderEmbed` passes `"cacheDegraded":true`. |
+| A6 🟡 | Bare-URL identity couples favorites/hidden/broken across notes | ✅ Fixed (+follow-up) | Viewer curation state (`favorites`/`hidden`/`broken`) keyed by `noteUuid\|src` (`item._key`); legacy bare-URL entries migrate to **all** matching note keys (`migrateLegacyKeys`), unmatched values preserved raw for later full-vault migration. Grid `cardPool` uses a separate unique per-item `_uid` (includes caption + index) so same-URL/different-caption duplicates render as distinct cards. `removeDuplicates` keys on `noteUuid\|src\|caption`. Tests: dedupe keys + jsdom duplicate-card identity. |
+| A7 🟡 | Broken state sticky for session (transient blips hide images forever) | ✅ Fixed (+follow-up) | `online` event clears broken sets, resets/re-renders, toasts. `refreshCard` now clears `is-broken`/`is-broken-hidden` + stale broken node when the key is no longer broken (works in both `Lazy On` and `Load All`), toggles visibility with `showBroken`, and no longer strips `dataset.loaded="yes"` from healthy cards. Manual Retry unchanged. Test: jsdom reconnect heal in Lazy On. |
+| A8 🟡 | Header-mode image at offset 0 dropped | ✅ Fixed | `extractHeaderImages` first branch is now `<=`; regression test with leading image. |
+| A9 🟡 | Multi-line captions truncated; alt `]` truncation | ✅ Fixed (captions) | `getImagePattern` captures up to two consecutive `> ` caption lines; extractors join them. Alt-text `]` and reference-style images remain documented non-goals (see §Known limitations). |
+| A10 🟡 | `YYMMDD` locale-dependent, 8-digit, midnight `24:` risk | ✅ Fixed | `getCurrentDateTime` builds `YYYYMMDD`/`HHMMSS` manually with zero-padding from `getFullYear/getMonth/...`; renamed everywhere (`viewerGallery`, `listGallery`, `downloadGallery`, `dataUtils.downloadTextFile` + tests, incl. midnight-edge test with fake timers). |
+| A11 🟡 | `cleanMarkdown` over-stripping breaks header anchors | ✅ Fixed | Now strips only formatting (`*_~`` `) and unwraps links/images to text; preserves `+ . & ( ) # @ = { } ^ -`. `listGallery` builds anchors with Amplenote-style slug (spaces→underscores per `app.navigate`/`app.getNoteSections` docs) + `encodeURIComponent`. Tests updated/added. |
+| A12 🟡 | "In View" fell back to exporting everything; status pill lied | ✅ Fixed | `getExportItems("visible")` returns `[]` when viewport is empty; `handleExport` toasts "scroll first"; `updateStatus`/`updateExportScopeCounts` report honest `0`. Tests assert no `visibleSet.size \|\| filtered.length` remains. |
+| A13 🟡 | `data-src` never removed; listeners re-added; no loaded guard | ✅ Fixed | `loadCardImage` removes `data-src`, guards on `card.dataset.loaded`, records aspect ratio. |
+| B1 | `XMLSerializer` export bakes live UI state (search text, sidebar, theme) | ⚠️ Accepted (documented) | Kept `cloneNode`+`XMLSerializer` (safe, zero `innerHTML`); transient `.open/.show` still stripped. Deterministic re-templating would require shipping the builder in-page (see §Deferred). |
+| B2 🟡 | `sanitizeUrl` allowed `http:` (mixed-content downgrade) | ✅ Fixed | `https:` only, plus `data:image/` for pasted images; honest reasons (`Insecure URL (http)`). Test asserts. |
+| B3 | Cache retains deleted-note metadata; no Clear Cache | ✅ Fixed (+follow-up) | **Clear Cache** button (embed RPC `clearCache` → `clearGalleryCache`) + Help text explains retention until Refresh/Clear. Clear Cache now removes only the stored index and **keeps display preferences** (`ANP_Gallery_Prefs_v1`), favorites/hidden/theme; jsdom runtime test asserts prefs survive. |
+| B4 | Audit lines interpolate unescaped Markdown | ✅ Fixed (+follow-up) | `escapeAuditText`/`escapeLinkText` in `listGallery`, `downloadGallery`, `viewerGallery`; `listGallery` table mode now composes `escapeTableText(escapeLinkText(...))` and `escapeTableText` also flattens newlines so note/header names with `]`, `\|`, or newlines keep valid Markdown links/cells. Test: table-mode link escaping. |
+| B5 | Repo `esbuild.js` entry fallback could pick wrong file | ℹ️ Noted (repo-level) | anp-08 unaffected (`gallery.js` exact-match wins). Left as recommendation; no change to shared bundler in this pass. |
+| C1 🟠 | Full DOM built for every image up front | ✅ Fixed (+follow-up) | Chunked rendering: 60 cards per chunk via `#grid-sentinel` observer; append-only between renders. Follow-up fixed the sentinel observer ordering (was attached before the sentinel node existed → later chunks never rendered) via `observeSentinel()` called after sentinel creation/removal; jsdom runtime test verifies 130 items render 60 → 120 → 130. |
+| C2 🟠 | Full grid rebuild on every filter change | ✅ Fixed (+follow-up) | Pooled card reuse (`state.cardPool` keyed by unique per-item `_uid`, `refreshCard`), listeners bound once at build. Follow-up fixed pool collisions for same-URL/different-caption items, broken-toggle visibility parity, resize repartitioning via `layoutMasonryColumns()` (no chunk/visible reset), and duplicate `loadCardImage` guards. Tests: jsdom chunk/reconnect/duplicate-card runtime + strings. |
+| C3 | No `fetchpriority`; CLS from unknown aspects | ✅ Fixed | `fetchPriority=high` for first chunk + lightbox active image; `loading=eager` after intersect kept; aspect-ratio recorded on load. |
+| C4 | Tag counts imply notes, count images | ✅ Fixed (labeled) | Counts remain image counts; rows now carry "(N images)" titles/`aria-label`s. |
+| C5 | `tags`/`tagsList` + `href`/`src` twin fields bloat cache | ✅ Fixed | Scanner emits `src` + `tagsList` only; `normalizeItem` tolerates legacy cached payloads (derives `tags`/`href` when present/absent). |
+| C6 | Inline-span stripper quadratic on pathological notes | ✅ Fixed | Fast-path `if (!text.includes("\`")) return text;`. |
+| C7 🟡 | Export/group/CSV logic duplicated (already drifting) | ⚠️ Mitigated (contract-tested) | The in-page twins remain (the viewer is a self-contained HTML string; the bundle functions can't run in-page). Both paths are now covered: `Download!` behavior tests + in-page presence/parse tests. Full single-sourcing deferred (see §Deferred). |
+| C8 | `removeDuplicates` field-order sensitive | ✅ Fixed | Keyed on `noteUuid\|src\|caption` for gallery items; serialization fallback retained for generic shapes. Test added. |
+| C9 | No Clear Cache UI | ✅ Fixed | See B3. |
+| C10 | a11y: no focus trap, no aria-live, div tree rows | ✅ Fixed | `trapFocus` on lightbox/help/status modals (Tab cycling) + focus save/restore on lightbox open/close; `aria-live=polite` on toast/status/count; tag tree `role=tree/treeitem`, `aria-selected/expanded`, Enter/Space activation, keyboard guard extended to SELECT/contentEditable. |
+| C11 | `--accent-soft` undefined; themes defined twice | ✅ Fixed | `--accent-soft` defined globally via `color-mix`; parity test asserts every `THEMES` id has a CSS block and every used `var(--x)` is defined somewhere. |
+| C12 | Dead `EMBED_CONFIG`; vestigial peek threading | ✅ Fixed (+follow-up) | `EMBED_CONFIG` removed (+ test import/assertion); JSDoc/`view` narrowed to `fullscreen\|standalone`; docs swept of Peek claims. Follow-up removed dead `itemKey()`, unused `renderGrid(layoutOnly)` parameter, and restored the previously-dead `layoutMasonryColumns()` for resize. |
+| C13 | `promptUser`/`showAlert` re-throw mismatch; unawaited alerts; audit-after-open alert confusion | ✅ Fixed (+follow-up) | `showAlert` awaited in List!/Download!; `viewerGallery` splits open-try vs audit-try (audit failure no longer misreports as open failure) and now clears plugin status via `finally` even when opening fails. Test: failed-open status clear. |
+| C14 | Coverage gaps | ✅ Fixed (+follow-up) | +18 tests (79 total) in first pass; follow-up +16 tests → **95 total / 8 suites**: multi-AND + array tag inputs, vault fallback, `findNote` error propagation, empty `createNote` guard, jsdom runtime chunk loading / reconnect heal / duplicate-card identity / Clear Cache prefs, scoped array args, degraded-cache surfacing, table link escaping, failed-open status clear, sentinel/pool/resize string assertions. |
+| C15 | Small wins (pair with other items) | ✅ Mostly shipped | Viewer prefs persist (`ANP_Gallery_Prefs_v1`: sidebar/captions/lazy/tag-mode/showBroken) and survive Clear Cache. `f`/`x` lightbox shortcuts intentionally **not** added (would collide with search/help conventions; buttons remain). Refresh-modal now surfaces counts + failures + degraded-cache note (diff toast deferred below). |
+| D1 | Docs describe Peek/CSS-Grid/15KB/size | ✅ Fixed | README/CODE_DOCUMENTATION/DESIGN_PHILOSOPHY swept; bundle size updated with rebuild note. |
+| D3 | Generated test artifacts tracked | ℹ️ Kept as-is (per maintainer decision) | `test/gallery.test.log` / `.txt` / `.md` remain committed and are regenerated each verification run. Bundle-freshness CI left as recommendation (no CI file exists in this repo to extend). |
 
-### Verification
-- **Tests**: `7/7` suites, `48/48` tests passed (`test/gallery.test.md`)
-- **Lint**: `npx eslint "anp-08-gallery/gallery.js" "anp-08-gallery/lib"` → `0` errors, `0` warnings
-- **Bundle**: `node esbuild.js 08` → `build/gallery.compiled.js` (`85,733` bytes)
+### Follow-up pass (same date) — issues found while verifying the table above
+
+| # | Issue found in verification | Status | Fix / tests |
+|---|---|---|---|
+| F1 🔴 | Chunk sentinel observer attached in `setupObserver()` before `#grid-sentinel` exists → images beyond 60 never rendered | ✅ Fixed | `observeSentinel()` lives beside `sentinelIo`/`observedSentinel`; `ensureSentinel()` creates/removes the sentinel then calls it; `renderGrid()` disconnects stale observers. jsdom runtime test drives 130 items through 60 → 120 → 130 and asserts sentinel removal at end. |
+| F2 🔴 | Reconnect self-heal failed in default `Lazy On` (broken card kept `is-broken-hidden`/stale broken node; `online` wiped `dataset.loaded` for healthy cards) | ✅ Fixed | `refreshCard()` clears broken classes/node and prepares a lazy `data-src` card; `online` only clears broken sets + re-renders; broken-branch toggles `is-broken-hidden` with `showBroken`. jsdom runtime test marks a card broken, fires `online`, verifies healed state. |
+| F3 🟠 | Window resize called `renderGrid(true)` → reset chunks, `visibleSet`, scroll; `layoutMasonryColumns()` became dead code | ✅ Fixed | `relayoutIfNeeded()` calls `layoutMasonryColumns(false)` (now used), which repartitions existing cards and updates `currentColCount` even when empty; removed unused `renderGrid(layoutOnly)` param and dead `itemKey()`. |
+| F4 🟠 | `cardPool` keyed `noteUuid\|src` collapsed same-URL/different-caption items in one note (duplicate DOM node, wrong indices) | ✅ Fixed | Each normalized item gets a unique `_uid` (`noteUuid\|src\|caption\|index`); `renderNextChunk`/lightbox fav lookup use `_uid`; curation state stays `_key`. jsdom runtime test renders two duplicate-URL cards with distinct indices. |
+| F5 🟠 | Clear Cache removed `ANP_Gallery_Prefs_v1` (wiped sidebar/captions/lazy/tag-mode/show-broken) | ✅ Fixed | Removed prefs deletion from the Clear Cache handler; modal/help state preferences are kept. jsdom runtime test asserts stored prefs survive. |
+| F6 🟠 | `findNoteByUuid` swallowed host errors, so A2 could treat a transient lookup failure as a dead UUID and create duplicate audit notes; `filterNotesByTags` also dropped notes on lookup error and made N+1 `findNote` calls | ✅ Fixed | `findNoteByUuid` rethrows errors (`null` only for missing/invalid UUID); `filterNotesByTags` returns matched `filterNotes` note handles directly (deduped map) instead of resolving each UUID. Tests: error propagation + no duplicate audit note; filter test asserts `findNote` not called. |
+| F7 🟠 | `type: "tags"` prompt values can be arrays (other plugins normalize both forms), so `.split(",")` could throw; multiple AND tags were OR'd inside one `filterNotes` call | ✅ Fixed | `normalizeTagValues()` accepts array/comma strings; OR tags union, AND tags intersect tag-by-tag and against the OR union; `renderGalleryEmbed` normalizes array `tagNamesOr`/`tagNamesAnd` args. Tests: array/multi-AND intersection + vault fallback + scoped array renderEmbed. |
+| F8 🟡 | A5 `cacheDegraded` only shown on cache reopen; refresh ignored `res.cacheDegraded`; fresh scan ignored `saveGalleryCache` return | ✅ Fixed | `renderGalleryEmbed` threads `saveGalleryCache().degraded` and fallback `degraded` into CONFIG; refresh modal meta shows "cache trimmed to fit browser storage". Test: quota-trimmed save renders `"cacheDegraded":true`. |
+| F9 🟡 | B4 leftover: table-mode `List!` link text didn't escape brackets/newlines | ✅ Fixed | `escapeTableText()` also flattens newlines; table links use `escapeTableText(escapeLinkText(...))`. Test: `A] \| B\nC` renders escaped link. |
+| F10 🟡 | Viewer open failure leaked plugin status; pooled non-lazy path could call `loadCardImage` twice; legacy bare-URL migration only mapped first matching note and orphaned unmatched values as `"\|url"` | ✅ Fixed | `viewerGallery` clears status in `finally`; `loadCardImage` skips already-sourced images; `migrateLegacyKeys()` maps all matching notes and preserves unmatched raw values for later migration. Tests: failed-open status clear + string assertions. |
+
+### New behavior in the rundown (things a reviewer should verify by hand once)
+
+1. **Tag AND is a true intersection everywhere** — `List!`/`Download!` prompts and the viewer Tag Tree agree. Multiple tags in either `type: "tags"` field are normalized whether Amplenote returns an array or comma-separated string; AND tags are intersected tag-by-tag (and with the OR union). If you relied on the old union behavior, results will narrow (correctly).
+2. **Viewer opens faster on huge vaults** (chunked grid): first 60 images render immediately and the sentinel loads 60-image chunks as you scroll (verified at runtime in jsdom); the status line says how many are rendered. Window resize repartitions columns without losing rendered chunks. Scoped (single-note/tag) scans still run fresh each open — the modal says so.
+3. **Broken images self-heal on reconnect** in both `Lazy On` and `Load All` (broken cards reset and retry, respecting the `Broken` toggle); `http://` images now show "Insecure URL (http)" instead of a generic failure.
+4. **Clear Cache** appears next to Refresh only inside the embed (RPC-gated, like Refresh). It removes only cached index metadata; display preferences (`ANP_Gallery_Prefs_v1`), theme, favorites, and hidden state are kept.
+5. **Favorites/Hidden keys changed format** (`noteUuid|url`) with transparent migration of previously stored bare URLs to every matching note (unmatched URLs stay raw and can migrate on a later full-vault open) — the same URL in two notes can now be starred/hidden independently. Favorites/hidden state is still shared for the same URL used twice *within* one note; grid cards for those two occurrences are distinct.
+6. **Filename timestamp normalization (correction)**: the previous `YYMMDD` variable was misleadingly named, but the old `toLocaleDateString('en-GB').split('/').reverse().join('')` already produced an 8-digit `YYYYMMDD` on typical engines. The real fixes are locale/format independence and zero-padding for month/day/hour/minute/second via `getFullYear/getMonth/getDate/getHours...` (still `YYYYMMDD_HHMMSS`, same width/order). Adjust scripts only if they relied on non-padded locale output or the old `YYMMDD` variable name.
+
+---
+
+## Docs cross-reference (what the Amplenote references told us)
+
+- **`app.filterNotes`** (`amplenote_references/app-interface/filterNotes.md`): returns `noteHandle[]` (metadata is populated on handles, so `filterNotesByTags` can return matched handles directly without N+1 `findNote` calls); `tag` supports comma-separated values and `^` negation — i.e. OR-style matching, confirming AND must be intersected client-side (A1/follow-up F7).
+- **`app.context.setStatus`** (`context.md` §setStatus): the documented way to show running-plugin status. The old code probed undocumented `statusMessage`/`app.status`; now uses `setStatus` only (test asserts).
+- **`app.openEmbed` + `navigate`** (`openEmbed.md`): the `openEmbed(...)` → `navigate(notes/plugins/<pluginUUID>)` sequence is the documented pattern — kept as-is.
+- **`renderEmbed`/`onEmbedCall`** (`actions/`): embed HTML is a plain string in an isolated iframe; `window.callAmplenotePlugin(...args)` forwards **all** args to `onEmbedCall(app, ...args)` and returns any JSON-serializable value — the existing `("refresh")` / `("openNote", uuid)` RPC shapes are correct; new `("clearCache")` follows the same convention.
+- **`app.findNote`** (`findNote.md`): returns `null` when the note is not extant and populated metadata when found — the basis for A2 validation. Because `null` is the only "missing" signal, lookup failures are rethrown rather than treated as dead (follow-up F6) and the audit note is never duplicated on a transient error.
+- **`app.settings`/`app.setSetting`** (`settings.md`): settings are synchronized strings not guaranteed visible before next invocation — unchanged usage; audit UUID rotation remains a single setting write.
+- **`app.navigate` heading anchors** (`navigate.md`): fragments use heading anchors "per `app.getNoteSections` handling, spaces are replaced with underscores" — `listGallery` now slugs accordingly (A11), instead of raw `encodeURIComponent(headerText)`.
+- **`app.prompt`** (`prompt.md` + `prompt` `type: "tags"` inputs): multi-input prompts return an array in input order; single-input + cancel semantics unchanged — destructuring in List!/Download! remains correct. Across Amplenote versions a `"tags"` input may resolve to an array or comma-separated string (normalized by other repo plugins such as `anp-04/inputParser.js`); `filterNotesByTags` and `renderGalleryEmbed` now accept both. `app.alert` returns a promise — awaited where ordering matters and status cleared in `finally` (C13/follow-up F10).
+- **`types.md` noteHandle**: `tags` is `Array<String>`; timestamps are ISO strings (omitted when absent) — scanner already guards; `name` may be `null` — scanner defaults to "Untitled Note". Unchanged.
+- **Markdown reference** (`guides/markdown-reference.md`): GFM images `![](url)` / `![alt](url)`, rich-footnote bodies may contain images — the scanner's footnote-skip + caption capture aligns; standard GFM code fences/inline code justify `stripCodeContent`. Reference-style images aren't part of Amplenote's documented image syntax — recorded as a non-goal below.
+
+---
+
+## Deferred / intentionally accepted
+
+- **Scoped-result caching (A3 full fix)** and **deterministic in-page HTML export (B1)** and **single-sourced export helpers (C7 full fix)**: all three require either a second cache tier with invalidation design or shipping builder code inside the page. Current mitigations (honest scoped reporting, contract tests, documented statefulness) were judged proportionate. Revisit if vaults routinely exceed ~5k images or if exported HTML must be byte-reproducible.
+- **Refresh diff toast (C15 idea)**: counts/failures are surfaced; `+N new / −M removed` diffing is a nice-to-have left out to keep this pass reviewable.
+- **`esbuild.js` fallback hardening (B5)**: repo-shared tooling; flagged here, out of plugin scope.
+
+## Known limitations (unchanged, now documented)
+
+- Reference-style markdown images (`![alt][ref]`) and alt text containing `]` are not extracted.
+- Gateway `http://` external images render as broken by design (secure-context constraint), with an explicit reason.
+- In-page HTML export serializes current UI state (theme/sidebar/search text) — safe, but not byte-identical across exports of the same set.
+- Favorites/hidden/broken are per-browser (`localStorage`); the audit UUID is the only Amplenote-synced setting. Within a single note, two occurrences of the same image URL (e.g., different captions) share favorite/hidden/broken state because curation keys remain `noteUuid\|src`, while their grid cards are independent.
+
+## Known pre-existing (not introduced by this pass)
+
+- `npx eslint anp-08-gallery/test` reports 2 errors present in HEAD: `HTMLAnchorElement` no-undef in `test/dataUtils.test.js` (shared eslint config lacks jsdom globals) and unused `stripCodeContent` import in `test/markdownUtils.test.js`. Plugin source (`gallery.js` + `lib/`) lints clean. Fix belongs in the shared `eslint.config.js` globals — left untouched to avoid repo-wide churn.
+
+---
+
+*Audit method: line-by-line read of all source files, tests, docs, bundler, and Amplenote references; grep-verified dead-code/boundary claims; follow-up verified by 95/95 gallery tests across 8 suites (including jsdom runtime tests), clean source lint, and a fresh 154,348-byte bundle.*
