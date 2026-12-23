@@ -1,3 +1,6 @@
+/**
+ * @jest-environment jsdom
+ */
 import { describe, it, expect, jest, beforeEach, afterEach } from "@jest/globals";
 import {
     removeDuplicates,

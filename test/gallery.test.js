@@ -1,3 +1,6 @@
+/**
+ * @jest-environment jsdom
+ */
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import plugin from "../gallery.js";
 import { clearGalleryCache } from "../lib/utils/cacheUtils.js";
@@ -72,10 +75,13 @@ describe("gallery feature handlers — Regression & Integration", () => {
 
         const firstHtml = await plugin.renderEmbed(app, { view: "fullscreen" });
         expect(firstHtml).toContain("pic1.png");
+        expect(firstHtml).toContain('"loadMode":"scan"');
+        expect(firstHtml).toContain('"noteCount":1');
         expect(app.filterNotes).toHaveBeenCalledTimes(1);
 
         const secondHtml = await plugin.renderEmbed(app, { view: "fullscreen" });
         expect(secondHtml).toContain("pic1.png");
+        expect(secondHtml).toContain('"loadMode":"cache"');
         expect(app.filterNotes).toHaveBeenCalledTimes(1);
     });
 
@@ -86,6 +92,7 @@ describe("gallery feature handlers — Regression & Integration", () => {
         });
         const refreshed = await plugin.onEmbedCall(app, "refresh");
         expect(refreshed.items).toHaveLength(1);
+        expect(refreshed.noteCount).toBe(1);
         expect(refreshed.refreshedAt).toBeTruthy();
 
         const navRes = await plugin.onEmbedCall(app, "openNote", "n1");
@@ -113,6 +120,92 @@ describe("gallery feature handlers — Regression & Integration", () => {
             tagNamesAnd: "",
             allImages: true,
         });
+    });
+
+    it("Download! includes all notes when no tags are provided and requires Format", async () => {
+        const appMissingFormat = createMockApp({
+            prompt: jest.fn().mockResolvedValue(["", "", true, ""]),
+        });
+        await plugin.appOption["Download!"](appMissingFormat);
+        expect(appMissingFormat.alert).toHaveBeenCalledWith("Note: 'Format' must be provided.");
+        expect(appMissingFormat.filterNotes).not.toHaveBeenCalled();
+
+        const originalCreate = global.URL.createObjectURL;
+        const originalRevoke = global.URL.revokeObjectURL;
+        global.URL.createObjectURL = jest.fn(() => "blob:mock-download");
+        global.URL.revokeObjectURL = jest.fn();
+        jest.useFakeTimers();
+        try {
+            const appNoTags = createMockApp({
+                prompt: jest.fn().mockResolvedValue(["", "", true, "markdown"]),
+                filterNotes: jest.fn().mockResolvedValue([]),
+            });
+            await plugin.appOption["Download!"](appNoTags);
+            expect(appNoTags.prompt.mock.calls[0][0]).toContain("Leave both Tag fields empty to include all notes");
+            expect(appNoTags.alert).not.toHaveBeenCalled();
+            expect(appNoTags.filterNotes).toHaveBeenCalledWith({ group: "^vault" });
+            jest.advanceTimersByTime(1500);
+        } finally {
+            jest.useRealTimers();
+            global.URL.createObjectURL = originalCreate;
+            global.URL.revokeObjectURL = originalRevoke;
+        }
+    });
+
+    it("Download! groups Markdown, JSON, and CSV outputs by note with headers and tags", async () => {
+        const captured = [];
+        const originalBlob = global.Blob;
+        global.Blob = class MockBlob {
+            constructor(parts, opts) {
+                captured.push({ text: parts.join(""), type: opts?.type || "" });
+            }
+        };
+        const originalCreate = global.URL.createObjectURL;
+        const originalRevoke = global.URL.revokeObjectURL;
+        global.URL.createObjectURL = jest.fn(() => "blob:mock-export");
+        global.URL.revokeObjectURL = jest.fn();
+        jest.useFakeTimers();
+
+        try {
+            const notes = [
+                { uuid: "n1", name: "Trip", tags: ["travel", "summer"] },
+            ];
+            const content = "![a](https://images.amplenote.com/1.png)\n> Beach\n![b](https://images.amplenote.com/2.png)";
+
+            for (const fmt of ["markdown", "json", "raw"]) {
+                const app = createMockApp({
+                    prompt: jest.fn().mockResolvedValue(["", "", true, fmt]),
+                    filterNotes: jest.fn().mockResolvedValue(notes),
+                    getNoteContent: jest.fn().mockResolvedValue(content),
+                });
+                await plugin.appOption["Download!"](app);
+            }
+
+            const [mdOut, jsonOut, csvOut] = captured;
+            expect(mdOut.text).toContain("## [Trip](https://www.amplenote.com/notes/n1)");
+            expect(mdOut.text).toContain("> **Tags:** travel, summer | **Images:** 2");
+            expect(mdOut.text).toContain("![1.png](https://images.amplenote.com/1.png)\n> Beach");
+
+            const parsedJson = JSON.parse(jsonOut.text);
+            expect(parsedJson).toHaveLength(1);
+            expect(parsedJson[0].noteName).toBe("Trip");
+            expect(parsedJson[0].tags).toEqual(["travel", "summer"]);
+            expect(parsedJson[0].imageCount).toBe(2);
+            expect(parsedJson[0].images).toHaveLength(2);
+
+            const csvLines = csvOut.text.trim().split("\n");
+            expect(csvLines[0]).toBe("noteName,noteTags,imageIndex,source,noteLink,noteUrl,noteUuid,created,updated,imageUrl,imageName,caption");
+            expect(csvLines).toHaveLength(3);
+            expect(csvLines[1]).toContain('"Trip","travel, summer","1","Amplenote"');
+            expect(csvLines[2]).toContain('"Trip","travel, summer","2","Amplenote"');
+
+            jest.advanceTimersByTime(1500);
+        } finally {
+            jest.useRealTimers();
+            global.Blob = originalBlob;
+            global.URL.createObjectURL = originalCreate;
+            global.URL.revokeObjectURL = originalRevoke;
+        }
     });
 
     it("onEmbedCall returns ok: false for unknown actions", async () => {

@@ -84,4 +84,32 @@ describe("buildGalleryHtml — Security Regression", () => {
         const scriptBody = html.split("<script>")[1].split("</script>")[0];
         expect(() => new Function(scriptBody)).not.toThrow();
     });
+
+    it("includes closable status modal for refresh, initial scan, and cache load notices", () => {
+        const html = buildGalleryHtml([], {
+            view: "fullscreen",
+            isEmbed: true,
+            loadMode: "cache",
+            noteCount: 12,
+        });
+        expect(html).toContain('id="status-modal"');
+        expect(html).toContain('id="btn-status-close"');
+        expect(html).toContain('id="btn-status-x"');
+        expect(html).toContain("showStatusModal");
+        expect(html).toContain("closeStatusModal");
+        expect(html).toContain('"loadMode":"cache"');
+        expect(html).toContain('"noteCount":12');
+        expect(html).toContain("system speed");
+        expect(html).toContain("number of notes");
+        expect(html).toContain('"Refreshed: " + dd + " " + mmm + " " + yyyy + " - " + hh + ":" + mm + ":" + ss + " " + ampm');
+        expect(html).not.toContain("toLocaleTimeString()");
+    });
+
+    it("includes inline SVG favicon and note-grouped export helpers for md/json/csv", () => {
+        const html = buildGalleryHtml([], { view: "standalone" });
+        expect(html).toContain('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,');
+        expect(html).toContain("function groupItemsByNote(items)");
+        expect(html).toContain("noteName,noteTags,imageIndex,source,noteLink,noteUrl,noteUuid,created,updated,imageUrl,imageName,caption");
+        expect(html).toContain("> **Tags:** ");
+    });
 });
