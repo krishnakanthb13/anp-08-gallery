@@ -43,9 +43,19 @@ ${HORIZONTAL_LINE}
 var TABLE_HEADER = "| Note | Source | Tags | Created | Updated | Images |\n|------|--------|------|---------|---------|--------|\n";
 
 // anp-08-gallery/lib/utils/dateUtils.js
+var SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function formatDateTime(dateTimeStr) {
   const date = new Date(dateTimeStr);
-  return date.toLocaleString();
+  if (Number.isNaN(date.getTime())) return "Invalid Date";
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mmm = SHORT_MONTHS[date.getMonth()];
+  const yyyy = date.getFullYear();
+  const h24 = date.getHours();
+  const ampm = h24 >= 12 ? "PM" : "AM";
+  const hh = String(h24 % 12 || 12).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  const ss = String(date.getSeconds()).padStart(2, "0");
+  return `${dd} ${mmm} ${yyyy} - ${hh}:${mm}:${ss} ${ampm}`;
 }
 function getCurrentDateTime() {
   const now = /* @__PURE__ */ new Date();
@@ -718,7 +728,9 @@ function buildGalleryHtml(jsonOrItems, options = {}) {
     view = "standalone",
     refreshedAt = "",
     isEmbed = false,
-    title = "Amplenote Gallery"
+    title = "Amplenote Gallery",
+    loadMode = "",
+    noteCount = 0
   } = options;
   const rawJson = typeof jsonOrItems === "string" ? jsonOrItems : JSON.stringify(Array.isArray(jsonOrItems) ? jsonOrItems : []);
   const safeJson = escapeJsonForScript(rawJson);
@@ -728,6 +740,8 @@ function buildGalleryHtml(jsonOrItems, options = {}) {
       view,
       refreshedAt,
       isEmbed,
+      loadMode,
+      noteCount: Number.isFinite(noteCount) ? noteCount : 0,
       themeKey: CACHE_KEYS.THEME,
       hiddenKey: CACHE_KEYS.HIDDEN_IMAGES,
       favoriteKey: CACHE_KEYS.FAVORITE_IMAGES
@@ -741,6 +755,7 @@ function buildGalleryHtml(jsonOrItems, options = {}) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${safeTitle}</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='23' cy='23' r='6' fill='%23fde68a'/%3E%3Cpath d='M12 46l13-15 10 11 8-9 9 13z' fill='%23ffffff' fill-opacity='0.95'/%3E%3C/svg%3E">
 <style>
 :root, [data-theme="midnight"] {
   --bg-primary: #0b0f19; --bg-secondary: #131b2e; --bg-card: #182238;
@@ -874,6 +889,30 @@ html, body {
 }
 
 .btn svg { width: 13px; height: 13px; display: block; flex-shrink: 0; }
+.btn:disabled { opacity: 0.48; cursor: not-allowed; pointer-events: none; }
+
+/* Cache / Load Status modal */
+.status-modal-card { max-width: 440px; gap: 12px; }
+.status-icon-wrap {
+  width: 28px; height: 28px; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; background: var(--accent-soft); color: var(--accent);
+}
+.status-icon-wrap.is-done { background: rgba(52, 211, 153, 0.16); color: #10b981; }
+.status-icon-wrap.is-error { background: rgba(248, 113, 113, 0.16); color: var(--danger); }
+.status-spinner {
+  width: 15px; height: 15px; border-radius: 50%;
+  border: 2px solid currentColor; border-top-color: transparent;
+  animation: statusSpin 0.85s linear infinite; display: block;
+}
+@keyframes statusSpin { to { transform: rotate(360deg); } }
+.status-message { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
+.status-meta {
+  font-size: 11px; color: var(--text-primary);
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 10px;
+}
+.status-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 
 /* Help / Shortcuts modal */
 .modal-backdrop {
@@ -1022,7 +1061,7 @@ kbd {
   to { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card, .lightbox.open, .lb-stage img.fade-in, .media-wrap.is-loading { animation: none !important; transition: none !important; }
+  .card, .lightbox.open, .lb-stage img.fade-in, .media-wrap.is-loading, .status-spinner { animation: none !important; transition: none !important; }
   .media-wrap img { opacity: 1; }
 }
 
@@ -1415,6 +1454,27 @@ kbd {
   </div>
 </div>
 
+<div class="modal-backdrop" id="status-modal" role="dialog" aria-modal="true" aria-labelledby="status-modal-title" style="z-index:140;">
+  <div class="modal-card status-modal-card">
+    <div class="modal-head">
+      <span class="modal-title" id="status-modal-title">
+        <span class="status-icon-wrap is-busy" id="status-icon-wrap" aria-hidden="true">
+          <span class="status-spinner"></span>
+        </span>
+        <span id="status-title-text">Loading Gallery\u2026</span>
+      </span>
+      <button class="btn" id="btn-status-x" title="Close (Esc)" aria-label="Close status dialog" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+    </div>
+    <p class="status-message" id="status-message-text">This process may take some time depending on your system speed and the number of notes in your Amplenote.</p>
+    <div class="status-meta" id="status-meta" style="display:none;"></div>
+    <div class="status-actions">
+      <button class="btn primary" id="btn-status-close" disabled>Please wait\u2026</button>
+    </div>
+  </div>
+</div>
+
 <button class="scroll-top-btn" id="btn-scroll-top" title="Scroll to top" aria-label="Scroll to top">
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"></path></svg>
 </button>
@@ -1796,7 +1856,20 @@ function buildBrokenNode(reason, onRetry) {
 
 function formatRefreshLabel(iso) {
   if (!iso) return "";
-  try { return "Refreshed: " + new Date(iso).toLocaleTimeString(); } catch { return ""; }
+  try {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return "";
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const dd = String(dt.getDate()).padStart(2, "0");
+    const mmm = months[dt.getMonth()];
+    const yyyy = dt.getFullYear();
+    const h24 = dt.getHours();
+    const ampm = h24 >= 12 ? "PM" : "AM";
+    const hh = String(h24 % 12 || 12).padStart(2, "0");
+    const mm = String(dt.getMinutes()).padStart(2, "0");
+    const ss = String(dt.getSeconds()).padStart(2, "0");
+    return "Refreshed: " + dd + " " + mmm + " " + yyyy + " - " + hh + ":" + mm + ":" + ss + " " + ampm;
+  } catch { return ""; }
 }
 
 function updateEmbedControls() {
@@ -2221,24 +2294,82 @@ function triggerDownload(content, filename, mime) {
   setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
 }
 
+function groupItemsByNote(items) {
+  const map = new Map();
+  items.forEach(it => {
+    const key = it.noteUuid || it.noteUrl || it.noteName || "Untitled Note";
+    if (!map.has(key)) {
+      const tagsArr = Array.isArray(it.tagsList) && it.tagsList.length
+        ? it.tagsList
+        : (it.tags ? String(it.tags).split(",").map(t => t.trim()).filter(Boolean) : []);
+      map.set(key, {
+        noteName: it.noteName || "Untitled Note",
+        noteUuid: it.noteUuid || "",
+        noteUrl: it.noteUrl || "",
+        noteLink: it.noteUrl ? "[" + (it.noteName || "Untitled Note") + "](" + it.noteUrl + ")" : (it.noteName || "Untitled Note"),
+        tags: tagsArr,
+        tagsText: tagsArr.length ? tagsArr.join(", ") : "",
+        created: it.created || "",
+        updated: it.updated || "",
+        images: [],
+      });
+    }
+    map.get(key).images.push(it);
+  });
+  return Array.from(map.values());
+}
+
 function handleExport(format) {
   const scope = state.exportScope === "visible" ? "visible" : "filtered";
   const subset = getExportItems(scope);
   if (!subset.length) { showToast("No images to export"); return; }
   const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15);
+  const grouped = groupItemsByNote(subset);
 
   if (format === "json") {
-    triggerDownload(JSON.stringify(subset, null, 2), "gallery_" + stamp + ".json", "application/json;charset=utf-8");
+    const payload = grouped.map(g => ({
+      noteName: g.noteName,
+      noteUuid: g.noteUuid,
+      noteUrl: g.noteUrl,
+      noteLink: g.noteLink,
+      tags: g.tags,
+      tagsText: g.tagsText || "Untagged",
+      created: g.created,
+      updated: g.updated,
+      imageCount: g.images.length,
+      images: g.images.map(it => ({
+        source: it.isAmplenote ? "Amplenote" : "External",
+        imageUrl: it.src,
+        imageName: it.imageName || "",
+        caption: it.caption || "",
+      })),
+    }));
+    triggerDownload(JSON.stringify(payload, null, 2), "gallery_" + stamp + ".json", "application/json;charset=utf-8");
   } else if (format === "csv") {
-    const header = "noteName,source,tags,created,updated,imageUrl,imageName,caption\\n";
-    const rows = subset.map(it => [
-      it.noteName, it.isAmplenote ? "Amplenote" : "External", it.tags,
-      it.created, it.updated, it.src, it.imageName, it.caption
-    ].map(sanitizeCSV).join(",")).join("\\n");
-    triggerDownload(header + rows, "gallery_" + stamp + ".csv", "text/csv;charset=utf-8");
+    const header = "noteName,noteTags,imageIndex,source,noteLink,noteUrl,noteUuid,created,updated,imageUrl,imageName,caption\\n";
+    const rows = [];
+    grouped.forEach(g => {
+      g.images.forEach((it, idx) => {
+        rows.push([
+          g.noteName, g.tagsText || "Untagged", idx + 1,
+          it.isAmplenote ? "Amplenote" : "External",
+          g.noteLink, g.noteUrl, g.noteUuid, g.created, g.updated,
+          it.src, it.imageName || "", it.caption || "",
+        ].map(sanitizeCSV).join(","));
+      });
+    });
+    triggerDownload(header + rows.join("\\n"), "gallery_" + stamp + ".csv", "text/csv;charset=utf-8");
   } else if (format === "md") {
-    const md = subset.map(it => "![" + (it.imageName || it.noteName) + "](" + it.src + ")").join("\\n");
-    triggerDownload(md, "gallery_" + stamp + ".md", "text/markdown;charset=utf-8");
+    const sections = grouped.map(g => {
+      const heading = "## " + g.noteLink;
+      const meta = "> **Tags:** " + (g.tagsText || "Untagged") + " | **Images:** " + g.images.length;
+      const imgs = g.images.map(it => {
+        const line = "![" + (it.imageName || g.noteName) + "](" + it.src + ")";
+        return it.caption ? line + "\\n> " + it.caption : line;
+      }).join("\\n\\n");
+      return heading + "\\n\\n" + meta + "\\n\\n" + imgs;
+    });
+    triggerDownload(sections.join("\\n\\n---\\n\\n") + "\\n", "gallery_" + stamp + ".md", "text/markdown;charset=utf-8");
   } else if (format === "html") {
     const safeExportJson = JSON.stringify(subset)
       .replace(/</g, "\\\\u003c")
@@ -2581,10 +2712,97 @@ expDrop.querySelectorAll("[data-export]").forEach(item => {
   item.addEventListener("click", () => { expDrop.classList.remove("open"); handleExport(item.dataset.export); });
 });
 
+let statusModalBusy = false;
+
+function buildStatusIcon(kind) {
+  if (kind === "busy") {
+    const sp = document.createElement("span");
+    sp.className = "status-spinner";
+    return sp;
+  }
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2.3");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  if (kind === "done") {
+    const poly = document.createElementNS(ns, "polyline");
+    poly.setAttribute("points", "20 6 9 17 4 12");
+    svg.appendChild(poly);
+  } else {
+    const c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", "12"); c.setAttribute("cy", "12"); c.setAttribute("r", "9");
+    const l1 = document.createElementNS(ns, "line");
+    l1.setAttribute("x1", "12"); l1.setAttribute("y1", "8"); l1.setAttribute("x2", "12"); l1.setAttribute("y2", "12");
+    const l2 = document.createElementNS(ns, "line");
+    l2.setAttribute("x1", "12"); l2.setAttribute("y1", "16"); l2.setAttribute("x2", "12.01"); l2.setAttribute("y2", "16");
+    svg.appendChild(c); svg.appendChild(l1); svg.appendChild(l2);
+  }
+  return svg;
+}
+
+function showStatusModal({ state: kind = "busy", title = "", message = "", meta = "" }) {
+  const modal = document.getElementById("status-modal");
+  const iconWrap = document.getElementById("status-icon-wrap");
+  const titleEl = document.getElementById("status-title-text");
+  const msgEl = document.getElementById("status-message-text");
+  const metaEl = document.getElementById("status-meta");
+  const closeBtn = document.getElementById("btn-status-close");
+  const xBtn = document.getElementById("btn-status-x");
+  if (!modal) return;
+
+  statusModalBusy = kind === "busy";
+  iconWrap.className = "status-icon-wrap is-" + kind;
+  iconWrap.replaceChildren(buildStatusIcon(kind));
+  titleEl.textContent = title;
+  msgEl.textContent = message;
+  if (meta) {
+    metaEl.textContent = meta;
+    metaEl.style.display = "block";
+  } else {
+    metaEl.textContent = "";
+    metaEl.style.display = "none";
+  }
+
+  closeBtn.disabled = statusModalBusy;
+  closeBtn.setAttribute("aria-disabled", String(statusModalBusy));
+  closeBtn.textContent = statusModalBusy ? "Please wait\u2026" : "Close";
+  xBtn.disabled = statusModalBusy;
+  xBtn.setAttribute("aria-disabled", String(statusModalBusy));
+
+  modal.classList.add("open");
+  if (!statusModalBusy) {
+    closeBtn.focus();
+  }
+}
+
+function closeStatusModal() {
+  if (statusModalBusy) return;
+  const modal = document.getElementById("status-modal");
+  if (modal) modal.classList.remove("open");
+}
+
+document.getElementById("btn-status-close").addEventListener("click", closeStatusModal);
+document.getElementById("btn-status-x").addEventListener("click", closeStatusModal);
+document.getElementById("status-modal").addEventListener("click", (e) => {
+  if (e.target.id === "status-modal") closeStatusModal();
+});
+
 // Embed RPC actions
 document.getElementById("btn-refresh").addEventListener("click", async () => {
   if (typeof window.callAmplenotePlugin !== "function") return;
-  showToast("Refreshing gallery from notes\u2026");
+  const refreshBtn = document.getElementById("btn-refresh");
+  refreshBtn.disabled = true;
+  showStatusModal({
+    state: "busy",
+    title: "Refreshing Gallery Cache\u2026",
+    message: "Scanning your Amplenote notes and rebuilding the image cache. This process may take some time depending on your system speed and the number of notes in your Amplenote.",
+  });
   try {
     const res = await window.callAmplenotePlugin("refresh");
     if (res && Array.isArray(res.items)) {
@@ -2592,13 +2810,34 @@ document.getElementById("btn-refresh").addEventListener("click", async () => {
       rebuildTagTreeCache();
       if (res.refreshedAt) {
         CONFIG.refreshedAt = res.refreshedAt;
-        document.getElementById("refresh-pill").textContent = formatRefreshLabel(res.refreshedAt);
+        const pill = document.getElementById("refresh-pill");
+        pill.style.display = "inline-block";
+        pill.textContent = formatRefreshLabel(res.refreshedAt);
       }
       applyFilters();
-      showToast("Refreshed (" + state.items.length + " images)");
+      const noteText = res.noteCount > 0 ? " across " + res.noteCount + " note(s)" : "";
+      const metaText = state.items.length + " image(s)" + noteText + (res.refreshedAt ? " \u2022 " + formatRefreshLabel(res.refreshedAt) : "");
+      showStatusModal({
+        state: "done",
+        title: "Refresh Complete",
+        message: "Your gallery cache has been updated. Future opens will load faster from cache.",
+        meta: metaText,
+      });
+    } else {
+      showStatusModal({
+        state: "error",
+        title: "Refresh Failed",
+        message: "No gallery data was returned from Amplenote. Please try again.",
+      });
     }
   } catch (err) {
-    showToast("Refresh failed: " + (err && err.message ? err.message : "check connection"));
+    showStatusModal({
+      state: "error",
+      title: "Refresh Failed",
+      message: "Could not refresh the gallery cache: " + (err && err.message ? err.message : "check connection") + ".",
+    });
+  } finally {
+    refreshBtn.disabled = false;
   }
 });
 // Lightbox controls
@@ -2683,6 +2922,8 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (e.key === "Escape") {
+    const statusOpen = document.getElementById("status-modal").classList.contains("open");
+    if (statusOpen) { closeStatusModal(); return; }
     if (helpOpen) { setHelpOpen(false); return; }
     if (lbOpen) { closeLightbox(); return; }
     if (searchOpen) { clearOrCloseSearch(); return; }
@@ -2742,16 +2983,59 @@ rebuildTagTreeCache();
 updateEmbedControls();
 updateOfflineBanner();
 applyFilters();
+if (CONFIG.loadMode === "scan") {
+  const scanCountText = state.items.length + " image(s)" + (CONFIG.noteCount > 0 ? " across " + CONFIG.noteCount + " note(s)" : "");
+  const scanMeta = CONFIG.refreshedAt ? scanCountText + " \u2022 " + formatRefreshLabel(CONFIG.refreshedAt) : scanCountText;
+  showStatusModal({
+    state: "done",
+    title: "Gallery Cache Loaded",
+    message: "Initial scan completed. Loading or refreshing the cache may take some time depending on your system speed and the number of notes in your Amplenote.",
+    meta: scanMeta,
+  });
+} else if (CONFIG.loadMode === "cache") {
+  const cacheCountText = state.items.length + " cached image(s)";
+  const cacheMeta = CONFIG.refreshedAt ? cacheCountText + " \u2022 " + formatRefreshLabel(CONFIG.refreshedAt) : cacheCountText;
+  showStatusModal({
+    state: "done",
+    title: "Gallery Loaded from Cache",
+    message: "Loaded from your saved cache. Refreshing or rebuilding the cache may take some time depending on your system speed and the number of notes in your Amplenote.",
+    meta: cacheMeta,
+  });
+}
 ${scriptClose}
 </body>
 </html>`;
 }
 
 // anp-08-gallery/lib/features/downloadGallery.js
+function groupItemsByNote(items) {
+  const map = /* @__PURE__ */ new Map();
+  for (const it of items) {
+    const key = it.noteUuid || it.noteUrl || it.noteName || "Untitled Note";
+    if (!map.has(key)) {
+      const tagsArr = Array.isArray(it.tagsList) && it.tagsList.length ? it.tagsList : it.tags ? String(it.tags).split(",").map((t) => t.trim()).filter(Boolean) : [];
+      const noteName = it.noteName || "Untitled Note";
+      const noteUrl = it.noteUrl || "";
+      map.set(key, {
+        noteName,
+        noteUuid: it.noteUuid || "",
+        noteUrl,
+        noteLink: noteUrl ? `[${noteName}](${noteUrl})` : noteName,
+        tags: tagsArr,
+        tagsText: tagsArr.length ? tagsArr.join(", ") : "",
+        created: it.created || "",
+        updated: it.updated || "",
+        images: []
+      });
+    }
+    map.get(key).images.push(it);
+  }
+  return Array.from(map.values());
+}
 async function downloadGallery(app) {
   const result = await promptUser(
     app,
-    "Select Details on which you want to Download Images (Note: This will not create any new Images in Amplenote Domain \u2014 just uses the URL)",
+    "Select Details on which you want to Download Images (Note: Leave both Tag fields empty to include all notes. This will not create any new Images in Amplenote Domain \u2014 just uses the URL)",
     {
       inputs: [
         {
@@ -2787,26 +3071,31 @@ async function downloadGallery(app) {
     return;
   }
   const [tagNamesOr, tagNamesAnd, allImages, dwFormat] = result;
-  if (!tagNamesOr && !tagNamesAnd || !dwFormat) {
-    showAlert(app, "Note: At least one of Optional Items ('Tag OR', 'Tag AND') must be selected and 'Format' must be provided.");
+  if (!dwFormat) {
+    showAlert(app, "Note: 'Format' must be provided.");
     return;
   }
   const { items } = await scanNotesImages(app, { tagNamesOr, tagNamesAnd, allImages });
+  const grouped = groupItemsByNote(items);
   const timestamp = getCurrentDateTime();
   const { YYMMDD, HHMMSS } = timestamp;
   if (dwFormat === "json") {
-    const jsonEntries = items.map((it) => ({
-      notetags: it.tags,
-      source: it.isAmplenote ? "Amplenote" : "External",
-      notelink: `[${it.noteName}](${it.noteUrl})`,
-      noteurl: it.noteUrl,
-      notename: it.noteName,
-      noteuuid: it.noteUuid,
-      notecreated: it.created,
-      noteupdated: it.updated,
-      imageurl: it.src,
-      imagename: it.imageName,
-      caption: it.caption
+    const jsonEntries = grouped.map((g) => ({
+      noteName: g.noteName,
+      noteUuid: g.noteUuid,
+      noteUrl: g.noteUrl,
+      noteLink: g.noteLink,
+      tags: g.tags,
+      tagsText: g.tagsText || "Untagged",
+      created: g.created,
+      updated: g.updated,
+      imageCount: g.images.length,
+      images: g.images.map((it) => ({
+        source: it.isAmplenote ? "Amplenote" : "External",
+        imageUrl: it.src,
+        imageName: it.imageName || "",
+        caption: it.caption || ""
+      }))
     }));
     downloadTextFile(
       JSON.stringify(jsonEntries, null, 2),
@@ -2815,26 +3104,46 @@ async function downloadGallery(app) {
       "application/json;charset=utf-8"
     );
   } else if (dwFormat === "raw") {
-    const header = "notetags,source,notelink,noteurl,notename,noteuuid,notecreated,noteupdated,imageurl,imagename,caption\n";
-    const rows = items.map(
-      (it) => [
-        it.tags,
-        it.isAmplenote ? "Amplenote" : "External",
-        `[${it.noteName}](${it.noteUrl})`,
-        it.noteUrl,
-        it.noteName,
-        it.noteUuid,
-        it.created,
-        it.updated,
-        it.src,
-        it.imageName,
-        it.caption
-      ].map((v) => `"${sanitizeCSVCell(v)}"`).join(",") + "\n"
-    );
+    const header = "noteName,noteTags,imageIndex,source,noteLink,noteUrl,noteUuid,created,updated,imageUrl,imageName,caption\n";
+    const rows = [];
+    for (const g of grouped) {
+      g.images.forEach((it, idx) => {
+        rows.push(
+          [
+            g.noteName,
+            g.tagsText || "Untagged",
+            idx + 1,
+            it.isAmplenote ? "Amplenote" : "External",
+            g.noteLink,
+            g.noteUrl,
+            g.noteUuid,
+            g.created,
+            g.updated,
+            it.src,
+            it.imageName || "",
+            it.caption || ""
+          ].map((v) => `"${sanitizeCSVCell(v)}"`).join(",") + "\n"
+        );
+      });
+    }
     downloadTextFile(header + rows.join(""), "Gallery_Raw_Template.csv", timestamp, "text/csv;charset=utf-8");
   } else if (dwFormat === "markdown") {
-    const md = items.map((it) => `![${it.imageName || it.noteName}](${it.src})
-`).join("");
+    const sections = grouped.map((g) => {
+      const heading = `## ${g.noteLink}`;
+      const meta = `> **Tags:** ${g.tagsText || "Untagged"} | **Images:** ${g.images.length}`;
+      const imgs = g.images.map((it) => {
+        const line = `![${it.imageName || g.noteName}](${it.src})`;
+        return it.caption ? `${line}
+> ${it.caption}` : line;
+      }).join("\n\n");
+      return `${heading}
+
+${meta}
+
+${imgs}`;
+    });
+    const md = sections.length ? `${sections.join("\n\n---\n\n")}
+` : "";
     downloadTextFile(md, "Gallery_Markdown_Data.md", timestamp, "text/markdown;charset=utf-8");
   } else if (dwFormat === "html") {
     const htmlTemplate = buildGalleryHtml(items, {
@@ -2856,6 +3165,10 @@ async function downloadGallery(app) {
 // anp-08-gallery/lib/features/viewerGallery.js
 async function openGalleryFullScreen(app, options = {}) {
   try {
+    setPluginStatus(
+      app,
+      "Loading gallery\u2026 This may take time based on your system speed and number of notes."
+    );
     await openFullScreenViewer(app, options);
     const { YYMMDD, HHMMSS } = getCurrentDateTime();
     const scope = options.noteUuid ? `Single Note (${options.noteUuid})` : "All Notes (Cached)";
@@ -2883,19 +3196,30 @@ async function renderGalleryEmbed(app, args = {}) {
   const isScoped = Boolean(noteUuid || tagNamesOr || tagNamesAnd);
   let items = [];
   let refreshedAt = "";
+  let noteCount = 0;
   let title = "Amplenote Gallery";
   if (!isScoped && !args?.refresh) {
     const cached = loadGalleryCache();
     if (cached && Array.isArray(cached.items)) {
       items = cached.items;
       refreshedAt = cached.refreshedAt || "";
-      return buildGalleryHtml(items, { view: "fullscreen", refreshedAt, isEmbed: true, title });
+      return buildGalleryHtml(items, {
+        view: "fullscreen",
+        refreshedAt,
+        isEmbed: true,
+        title,
+        loadMode: "cache"
+      });
     }
   }
-  setPluginStatus(app, "Scanning notes for gallery images\u2026");
+  setPluginStatus(
+    app,
+    "Scanning notes for gallery images\u2026 This may take time based on your system speed and number of notes."
+  );
   try {
     const scanResult = await scanNotesImages(app, { noteUuid, tagNamesOr, tagNamesAnd, allImages });
     items = scanResult.items;
+    noteCount = scanResult.noteCount || 0;
     refreshedAt = (/* @__PURE__ */ new Date()).toISOString();
     if (!isScoped) {
       saveGalleryCache(items, refreshedAt);
@@ -2912,16 +3236,26 @@ async function renderGalleryEmbed(app, args = {}) {
   } finally {
     setPluginStatus(app, "");
   }
-  return buildGalleryHtml(items, { view: "fullscreen", refreshedAt, isEmbed: true, title });
+  return buildGalleryHtml(items, {
+    view: "fullscreen",
+    refreshedAt,
+    isEmbed: true,
+    title,
+    loadMode: "scan",
+    noteCount
+  });
 }
 async function handleEmbedCall(app, action, payload) {
   if (action === "refresh") {
-    setPluginStatus(app, "Refreshing gallery cache\u2026");
+    setPluginStatus(
+      app,
+      "Refreshing gallery cache\u2026 This may take time based on your system speed and number of notes."
+    );
     try {
-      const { items } = await scanNotesImages(app, { allImages: true });
+      const { items, noteCount } = await scanNotesImages(app, { allImages: true });
       const refreshedAt = (/* @__PURE__ */ new Date()).toISOString();
       saveGalleryCache(items, refreshedAt);
-      return { items, refreshedAt };
+      return { items, refreshedAt, noteCount };
     } finally {
       setPluginStatus(app, "");
     }
