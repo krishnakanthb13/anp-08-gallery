@@ -1,20 +1,49 @@
-# Gallery (`anp-08-gallery`)
+# Gallery Plugin (`anp-08-gallery`)
 
 An Amplenote plugin that collects, caches, lists, exports, and interactively views images embedded across your Amplenote notes — using existing image URLs without duplicating media files.
 
-## Quick Start
+- **Install from Amplenote Marketplace:** https://www.amplenote.com/plugins/LpRxpXKGkgqC4G1Ba4iV6nDf
+- **Video Walkthrough (YouTube):** https://youtu.be/lGPqp_AKZe4
 
-1. **Bundle the plugin** from the repository root:
+## Installation
+
+> **Recommended:** Install directly from the [Amplenote Plugin Marketplace](https://www.amplenote.com/plugins/LpRxpXKGkgqC4G1Ba4iV6nDf). Use the manual steps below only if self-hosting or testing a custom build.
+
+1. **Bundle the plugin** from the repository root (if not already built):
    ```bash
    node esbuild.js 08
    ```
-   Outputs the self-contained compiled plugin at `anp-08-gallery/build/gallery.compiled.js`.
-2. **Install in Amplenote**: Paste or upload `build/gallery.compiled.js` into a custom plugin note in Amplenote.
-3. **Launch from Quick Open (`Ctrl+O` / `Cmd+O`) or Note Menu**:
-   - **`Viewer! (Full Screen)`** — Opens the responsive full-screen gallery dashboard with tag tree and lightbox.
-   - **`Open Images in Gallery`** (`noteOption`) — Opens Full Screen Viewer scoped to the active note.
-   - **`List!`** — Creates a summary-enriched Markdown gallery note (with optional checkbox to open filtered results directly in Full Screen Viewer).
-   - **`Download!`** — Exports images as zero-CDN standalone HTML (with inline SVG favicon), or note-grouped Markdown, JSON, and RFC 4180 / CWE-1236-safe CSV (leave both Tag fields empty to include all notes).
+   Outputs the self-contained compiled plugin at `anp-08-gallery/build/gallery.compiled.js` (`154,348` bytes).
+2. **Create a Plugin Note**: Create a new note in Amplenote (e.g., named `Gallery Plugin`).
+3. **Setup Metadata Table**: At the very top of the note, add the table below.
+4. **Add Settings**: Keep the single `setting` row for the audit note UUID (the legacy viewer UUID and mode settings are obsolete).
+5. **Insert Code Block**: Below the table, create a single JavaScript code block (` ```javascript `).
+6. **Paste Compiled Code**: Copy the full contents of `anp-08-gallery/build/gallery.compiled.js` and paste it inside that code block.
+7. **Activate**: Go to **Account Settings → Plugins** and select the note you just created.
+
+### Plugin Note Metadata & Settings Table
+
+| Field | Value |
+| :--- | :--- |
+| `name` | Gallery |
+| `description` | Collect, cache, list, export, and interactively view images embedded across your Amplenote notes. |
+| `icon` | `collections` |
+| `setting` | `Gallery_Image_Audit_UUID [Do not Edit!]` |
+
+## Usage
+
+Launch commands from **Quick Open (`Ctrl+O` / `Cmd+O`)** or a note's **More Actions** menu:
+
+| Entry Point | Command | Purpose |
+| :--- | :--- | :--- |
+| `appOption` | **`Viewer! (Full Screen)`** | Opens the responsive full-screen gallery dashboard with tag tree, search, themes, favorites/hidden filters, and lightbox. |
+| `appOption` | **`List!`** | Creates a summary-enriched Markdown gallery note (`-reports/-image-gallery`) in Document or Table format, with optional header segregation and optional Full Screen Viewer launch. |
+| `appOption` | **`Download!`** | Exports images as zero-CDN standalone HTML (with inline SVG favicon), or note-grouped Markdown, JSON, and RFC 4180 / CWE-1236-safe CSV. Leave both Tag fields empty to include all notes. |
+| `noteOption` | **`Open Images in Gallery`** | Opens the Full Screen Viewer scoped to the active note. |
+| `renderEmbed` | *(internal)* | Cache-first interactive HTML gallery embed loaded by `Viewer! (Full Screen)` and `Open Images in Gallery`. |
+| `onEmbedCall` | `refresh`, `clearCache`, `openNote` | RPC bridge invoked by the interactive viewer to rescan/cache notes, clear the stored index (preserving preferences/favorites/hidden), or navigate to a source note. |
+
+*Note: This plugin does not register any `replaceText` triggers.*
 
 ## Features
 
@@ -45,6 +74,17 @@ Only **1** setting is required (the legacy viewer UUID and mode settings are obs
 | Setting Key | Purpose |
 |---|---|
 | `Gallery_Image_Audit_UUID [Do not Edit!]` | UUID of the `Image Gallery Audit` note under `-reports/-image-gallery` |
+
+## Technical Details
+
+- **Entry point**: `gallery.js` (thin plugin export wiring `appOption`, `noteOption`, `renderEmbed`, and `onEmbedCall`).
+- **Modular structure (`lib/`)**:
+  - `lib/constants.js` — Single setting key, cache/preference keys, 8 themes, and fresh regex factories.
+  - `lib/api.js` — Exclusive `app.*` boundary, OR-union / multi-AND tag filtering, batch note scanner, and UUID-guarded audit logging.
+  - `lib/htmlBuilder.js` — Zero-CDN offline HTML viewer and export engine (chunked grid, pooled cards, tag tree, lightbox, focus trapping).
+  - `lib/features/` — Focused command handlers (`viewerGallery.js`, `listGallery.js`, `downloadGallery.js`, `renderGalleryEmbed.js`).
+  - `lib/utils/` — Pure helpers (`cacheUtils.js`, `dataUtils.js`, `dateUtils.js`, `markdownUtils.js`).
+- **Build artifact**: `build/gallery.compiled.js` (`154,348` bytes), bundled into an Amplenote-compatible IIFE expression via `node esbuild.js 08`.
 
 ## Development & Verification
 

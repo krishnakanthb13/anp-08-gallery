@@ -1,3 +1,15 @@
+/**
+ * Gallery Plugin (`anp-08-gallery`)
+ *
+ * Collects, caches, lists, exports, and interactively views images embedded
+ * across Amplenote notes using existing image URLs without duplicating media.
+ *
+ * Exports:
+ * - `appOption`: `Viewer! (Full Screen)`, `List!`, `Download!`
+ * - `noteOption`: `Open Images in Gallery`
+ * - `renderEmbed`: Cache-first interactive HTML gallery embed
+ * - `onEmbedCall`: RPC bridge (`refresh`, `clearCache`, `openNote`)
+ */
 import {
     listGallery,
     downloadGallery,
