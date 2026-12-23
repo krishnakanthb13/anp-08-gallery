@@ -14,7 +14,7 @@ An Amplenote plugin that collects, caches, lists, exports, and interactively vie
    - **`Viewer! (Full Screen)`** — Opens the responsive full-screen gallery dashboard with tag tree and lightbox.
    - **`Open Images in Gallery`** (`noteOption`) — Opens Full Screen Viewer scoped to the active note.
    - **`List!`** — Creates a summary-enriched Markdown gallery note (with optional checkbox to open filtered results directly in Full Screen Viewer).
-   - **`Download!`** — Exports images as zero-CDN standalone HTML, Markdown, JSON, or RFC 4180 / CWE-1236-safe CSV.
+   - **`Download!`** — Exports images as zero-CDN standalone HTML (with inline SVG favicon), or note-grouped Markdown, JSON, and RFC 4180 / CWE-1236-safe CSV (leave both Tag fields empty to include all notes).
 
 ## Features
 
@@ -27,10 +27,11 @@ An Amplenote plugin that collects, caches, lists, exports, and interactively vie
 - **Hierarchical Collapsible Tag Tree**: Left sidebar parses `/` nested tags with image counts, **All Images**, **Untagged**, live tag search, and **`FREE` / `OR` / `AND`** toggle (**`FREE`** default = single-select, disabling multi-tag combining).
 - **On-Demand Spyglass Search & Shortcuts Modal**: Click the spyglass icon (or press **`/`** / **`Ctrl+F`**) to reveal a second-row search bar (`Esc` clears, second `Esc` closes). Press **`?`** / **`H`** for the built-in About & Shortcuts modal.
 - **View / Hide Controls**: Toggle the tag sidebar, card captions (and metadata row), **Favorites (N)** filter, hide/restore individual images (`Hidden (N)`), and show/hide broken images (`Broken (N)`, hidden by default).
-- **Consistent Client-Side Export Scope**: The **Export** dropdown includes an **Export Scope** toggle (`All Filtered (N)` default | `In View (M)`) with live counts applied consistently across all 4 formats (**HTML**, **JSON**, **CSV**, **Markdown**).
+- **Consistent Client-Side Export Scope & Note-Grouped Formats**: The **Export** dropdown includes an **Export Scope** toggle (`All Filtered (N)` default | `In View (M)`) with live counts applied consistently across all 4 formats (**HTML** with inline SVG favicon, note-grouped **JSON**, note-grouped **CSV**, and note-grouped **Markdown** with `## [Note Name](url)` headers and tag summaries). **`Download!`** produces the same structured outputs and defaults to all notes when both Tag fields are left empty.
+- **Standardized Timestamps**: Refresh pills, status popups, and note created/updated dates use `DD MMM YYYY - HH:MM:SS AM/PM` (e.g., `23 Dec 2026 - 12:50:49 PM`).
 - **Accessible & Crisp UI**: Toolbar hairline grouping (`.toolbar-sep`), 2-line clamped captions, floating Scroll-to-Top button, keyboard `:focus-visible` rings, `:focus-within` card action reveal, `tabular-nums` counters, and organized two-group footer (status + count pill on left, last-refreshed pill + link on right).
 - **Clean Card Layout & Source Icons**: Inline SVG cloud (Amplenote-hosted) and globe (external) icons appear in the bottom-right of each card's metadata row beside the note name (no corner overlay on the image itself), as well as in the header filter buttons and lightbox info panel.
-- **Persistent Metadata Caching & Offline Handling**: Clicking **↻ Refresh** rescans notes and caches **links and metadata only** (`ANP_Gallery_Cache_v1` in-memory + `localStorage`) — it does **not** download or store image files. Image pixels are fetched directly by browser `<img>` tags on view (`Lazy On` via `IntersectionObserver` with a `120px` margin, or `Load All`), so when offline you still get the cached index/metadata immediately while images display only if already in your browser's HTTP cache.
+- **Persistent Metadata Caching, Load/Refresh Status Popup & Offline Handling**: Clicking **↻ Refresh** rescans notes and caches **links and metadata only** (`ANP_Gallery_Cache_v1` in-memory + `localStorage`) — it does **not** download or store image files. Whenever refreshing, scanning on first load, or loading from cache, a status popup explains that the process depends on your system speed and number of notes in Amplenote; **Close**, `X`, `Esc`, and backdrop clicks stay locked during an active refresh and become closable once loading/refresh completes (or errors). Standalone HTML exports omit the popup. Image pixels are fetched directly by browser `<img>` tags on view (`Lazy On` via `IntersectionObserver` with a `120px` margin, or `Load All`), so when offline you still get the cached index/metadata immediately while images display only if already in your browser's HTTP cache.
 - **Minimal Broken-Image Icons**: Failed images (in grid, lightbox, and filmstrip) stop spinning immediately and render as compact inline SVG icons with tooltips and a **Retry** button.
 - **Upgraded Lightbox**: Zoom (`+`/`-`/`0`/wheel/double-click), pan, keyboard navigation (`←`/`→`, `Space` slideshow, `I` info drawer, `Esc` close), rich metadata panel with stacked icon action buttons (star **Favorite**, link **Copy URL**, external-link **Open Note**, eye-off **Hide**/**Restore** — one below the other, full-width), and bottom filmstrip bar.
 - **Code-Safe Markdown Scanning**: Ignores images and `# comment` headers inside fenced code blocks (```` ``` ```` / `~~~`, nested, unclosed, or `>`-quoted) and inline code spans (1–3+ backticks) while preserving Amplenote 4-space indented nested list/task images.
@@ -48,7 +49,7 @@ Only **1** setting is required (the legacy viewer UUID and mode settings are obs
 ## Development & Verification
 
 ```bash
-# Run unit and regression tests (7 suites, 57 tests)
+# Run unit and regression tests (7 suites, 61 tests)
 $env:NODE_OPTIONS="--experimental-vm-modules"; npx jest "anp-08-gallery/test" --testEnvironment=jsdom --verbose
 
 # Lint source files (0 errors, 0 warnings)
