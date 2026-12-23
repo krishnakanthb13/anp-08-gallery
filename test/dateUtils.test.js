@@ -1,4 +1,4 @@
-import { describe, it, expect } from "@jest/globals";
+import { describe, it, expect, jest } from "@jest/globals";
 import { formatDateTime, getCurrentDateTime } from "../lib/utils/dateUtils.js";
 
 describe("formatDateTime — Happy Path", () => {
@@ -20,9 +20,18 @@ describe("formatDateTime — Edge Cases", () => {
 });
 
 describe("getCurrentDateTime — Happy Path", () => {
-    it("returns YYMMDD and HHMMSS strings with 8 and 6 digits", () => {
-        const { YYMMDD, HHMMSS } = getCurrentDateTime();
-        expect(YYMMDD).toMatch(/^\d{8}$/);
+    it("returns YYYYMMDD and HHMMSS strings with 8 and 6 digits", () => {
+        const { YYYYMMDD, HHMMSS } = getCurrentDateTime();
+        expect(YYYYMMDD).toMatch(/^\d{8}$/);
         expect(HHMMSS).toMatch(/^\d{6}$/);
+    });
+
+    it("zero-pads single-digit month/day/hour/min/sec at midnight edges", () => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date(2026, 0, 5, 0, 4, 9));
+        const { YYYYMMDD, HHMMSS } = getCurrentDateTime();
+        expect(YYYYMMDD).toBe("20260105");
+        expect(HHMMSS).toBe("000409");
+        jest.useRealTimers();
     });
 });

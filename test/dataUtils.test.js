@@ -67,7 +67,7 @@ describe("downloadTextFile — Delayed Revocation Regression", () => {
 
     it("schedules delayed cleanup and revocation (1500ms) for Safari/Firefox compatibility", () => {
         const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-        downloadTextFile("hello", "Gallery_JSON.json", { YYMMDD: "20261222", HHMMSS: "190000" });
+        downloadTextFile("hello", "Gallery_JSON.json", { YYYYMMDD: "20261222", HHMMSS: "190000" });
 
         expect(global.URL.createObjectURL).toHaveBeenCalledTimes(1);
         expect(clickSpy).toHaveBeenCalledTimes(1);
@@ -93,5 +93,36 @@ describe("cacheUtils — Persistent Offline Cache", () => {
         expect(loadGalleryCache()).toEqual(saved);
         clearGalleryCache();
         expect(loadGalleryCache()).toBeNull();
+    });
+
+    it("retries with a trimmed payload on QuotaExceededError and flags degraded", () => {
+        const StorageCtor = globalThis.Storage;
+        const originalSetItem = StorageCtor.prototype.setItem;
+        let calls = 0;
+        StorageCtor.prototype.setItem = function (k, v) {
+            calls += 1;
+            if (calls === 1) {
+                const err = new Error("quota");
+                err.name = "QuotaExceededError";
+                throw err;
+            }
+            return originalSetItem.call(this, k, v);
+        };
+        try {
+            const saved = saveGalleryCache(
+                [{ src: "https://images.amplenote.com/1.png", tagsList: ["a", "b"], href: "https://images.amplenote.com/1.png" }],
+                "2026-12-22T12:00:00Z"
+            );
+            expect(saved.degraded).toBe(true);
+        } finally {
+            StorageCtor.prototype.setItem = originalSetItem;
+        }
+    });
+
+    it("removeDuplicates keys gallery items on noteUuid|src|caption regardless of field order", () => {
+        const a = { src: "https://x/1.png", noteUuid: "n1", caption: "c", extra: 1 };
+        const b = { caption: "c", noteUuid: "n1", src: "https://x/1.png", extra: 2 };
+        const c = { src: "https://x/1.png", noteUuid: "n2", caption: "c" };
+        expect(removeDuplicates([a, b, c])).toEqual([a, c]);
     });
 });

@@ -9,11 +9,19 @@ import {
 
 describe("cleanMarkdown — Happy Path", () => {
     it("strips markdown formatting symbols and trims whitespace", () => {
-        expect(cleanMarkdown("  **My _Header_!** #1  ")).toBe("My Header 1");
+        expect(cleanMarkdown("  **My _Header_!** #1  ")).toBe("My Header! #1");
     });
 
-    it("returns empty string for symbol-only input", () => {
-        expect(cleanMarkdown("***###___")).toBe("");
+    it("preserves punctuation that is valid in header names and anchors", () => {
+        expect(cleanMarkdown("C++ & .NET (2026)")).toBe("C++ & .NET (2026)");
+    });
+
+    it("unwraps markdown links/images to their text", () => {
+        expect(cleanMarkdown("See [the docs](https://example.com) ![pic](https://x/y.png)")).toBe("See the docs pic");
+    });
+
+    it("returns empty string for formatting-only input", () => {
+        expect(cleanMarkdown("***___")).toBe("");
     });
 });
 
@@ -37,6 +45,13 @@ describe("extractImagesFromContent — Happy Path & Edge Cases", () => {
         expect(images).toEqual([
             { url: "https://images.amplenote.com/img1.png", caption: "First caption" },
             { url: "https://example.com/ext.jpg", caption: "External caption" },
+        ]);
+    });
+
+    it("joins two consecutive blockquote caption lines", () => {
+        const content = "![x](https://images.amplenote.com/a.png)\n> Line one\n> Line two";
+        expect(extractImagesFromContent(content, false)).toEqual([
+            { url: "https://images.amplenote.com/a.png", caption: "Line one Line two" },
         ]);
     });
 
@@ -153,6 +168,15 @@ describe("extractHeaderImages — Happy Path & Edge Cases", () => {
         const { headerImages } = extractHeaderImages(content, false);
         expect(headerImages["Photos"]).toHaveLength(1);
         expect(headerImages["Photos_2"]).toHaveLength(1);
+    });
+
+    it("keeps an image at offset 0 in the defaultHeader bucket", () => {
+        const content = "![lead](https://images.amplenote.com/lead.png)\n# Section\n![b](https://images.amplenote.com/b.png)";
+        const { headerImages } = extractHeaderImages(content, false);
+        expect(headerImages["defaultHeader"]).toEqual([
+            { url: "https://images.amplenote.com/lead.png", caption: "" },
+        ]);
+        expect(headerImages["Section"]).toHaveLength(1);
     });
 
     it("ignores code-block headers (# comments) and code-block images", () => {

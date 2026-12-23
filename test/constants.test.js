@@ -6,7 +6,6 @@ import {
     IMAGE_RESOLUTION,
     DEFAULT_CAPTION,
     IMAGE_ID_REGEX,
-    EMBED_CONFIG,
     CACHE_KEYS,
     THEMES,
     getHeaderPattern,
@@ -25,8 +24,8 @@ describe("constants — Happy Path", () => {
     it("exports metadata, embed, cache, and 8-theme cycling definitions", () => {
         expect(REPORT_TAG).toEqual(["-reports/-image-gallery"]);
         expect(AUDIT_NOTE_NAME).toBe("Image Gallery Audit");
-        expect(EMBED_CONFIG.aspectRatio).toBeGreaterThan(0);
         expect(CACHE_KEYS.GALLERY_DATA).toBeTruthy();
+        expect(CACHE_KEYS.PREFS).toBeTruthy();
         expect(CACHE_KEYS.THEME).toBeTruthy();
         expect(CACHE_KEYS.HIDDEN_IMAGES).toBeTruthy();
         expect(THEMES).toHaveLength(8);
